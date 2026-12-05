@@ -41,19 +41,19 @@ public sealed class UpdateService
         }
     }
 
-    public DateTime? LastChecked { get; private set; }
+    public bool LastCheckSucceeded { get; private set; }
 
     public event Action? AvailableChanged;
 
     public async Task<UpdateInfo?> CheckAsync(CancellationToken ct = default)
     {
+        LastCheckSucceeded = false;
         if (!IsConfigured) return null;
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, $"https://api.github.com/repos/{Repository}/releases/latest");
             request.Headers.Accept.ParseAdd("application/vnd.github+json");
             using var response = await Http.SendAsync(request, ct);
-            LastChecked = DateTime.Now;
             if (!response.IsSuccessStatusCode)
             {
                 Log.Info($"Update check: GitHub answered {(int)response.StatusCode}");
@@ -63,7 +63,12 @@ public sealed class UpdateService
             using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
             var root = json.RootElement;
             var tag = root.GetProperty("tag_name").GetString() ?? string.Empty;
-            if (!TryParseVersion(tag, out var version) || version <= CurrentVersion) return Available = null;
+            if (!TryParseVersion(tag, out var version)) return Available = null;
+            if (version <= CurrentVersion)
+            {
+                LastCheckSucceeded = true;
+                return Available = null;
+            }
 
             string? appZip = null, setup = null, offline = null, manifest = null;
             var parts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -103,6 +108,7 @@ public sealed class UpdateService
                 Components = components,
             };
             Log.Info($"Update available: {CurrentVersionText} -> {version.ToString(3)}");
+            LastCheckSucceeded = true;
             return Available = info;
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or KeyNotFoundException or InvalidOperationException)

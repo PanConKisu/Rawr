@@ -322,7 +322,7 @@ public partial class SettingsWindow : Window
         _vm.UpdateStatus = Loc.T("settings.updates.checking");
         var update = await App.Instance.Updates.CheckAsync();
         _vm.UpdateStatus = update is null
-            ? Loc.T(App.Instance.Updates.LastChecked is null ? "settings.updates.failed" : "settings.updates.none")
+            ? Loc.T(App.Instance.Updates.LastCheckSucceeded ? "settings.updates.none" : "settings.updates.failed")
             : Loc.F("settings.updates.found", update.Version.ToString(3));
         if (update is not null) await App.Instance.InstallUpdateAsync();
     }

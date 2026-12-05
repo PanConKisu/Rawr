@@ -35,6 +35,7 @@ MinVersion=10.0.19041
 AppMutex=Kiisum.Rawr
 CloseApplications=yes
 RestartApplications=no
+SetupLogging=yes
 LanguageDetectionMethod=none
 
 [Languages]
@@ -64,14 +65,17 @@ en.Unpacking=Unpacking %1...
 es.Unpacking=Descomprimiendo %1...
 en.DownloadFailed=Could not download %1.%n%n%2%n%nCheck your internet connection, or install Rawr with Rawr-Offline-Setup from the releases page.
 es.DownloadFailed=No se pudo descargar %1.%n%n%2%n%nRevisa tu conexión a internet, o instala Rawr con Rawr-Offline-Setup desde la página de releases.
-en.UnpackFailed=Could not unpack %1 (error %2).
-es.UnpackFailed=No se pudo descomprimir %1 (error %2).
+en.UnpackFailed=Could not unpack %1 (error %2). Nothing was installed.%n%n%3%n%nCheck that there is enough free disk space, restart your PC and try again, or install Rawr with Rawr-Offline-Setup from the releases page.
+es.UnpackFailed=No se pudo descomprimir %1 (error %2). No se instaló nada.%n%n%3%n%nRevisa que haya espacio libre en el disco, reinicia el PC y vuelve a intentar, o instala Rawr con Rawr-Offline-Setup desde la página de releases.
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+#ifdef Online
+Source: "{tmp}\parts\*"; DestDir: "{app}"; Flags: external ignoreversion recursesubdirs createallsubdirs
+#endif
 
 [Icons]
 Name: "{autoprograms}\Rawr"; Filename: "{app}\Rawr.exe"
@@ -194,25 +198,39 @@ begin
   end;
 end;
 
-procedure UnpackParts;
+function UnpackParts: String;
 var
   I, Code: Integer;
-  Zip: String;
+  Zip, Target, ErrorFile, Command: String;
+  Output: AnsiString;
+  Page: TOutputProgressWizardPage;
 begin
-  for I := 0 to PartCount - 1 do
-  begin
-    Zip := ExpandConstant('{tmp}\') + PartFile(I);
-    WizardForm.StatusLabel.Caption := FmtMessage(CustomMessage('Unpacking'), [PartName(I)]);
-    WizardForm.Refresh;
-    ForceDirectories(ExpandConstant('{app}'));
-    if not Exec(ExpandConstant('{sys}\tar.exe'), '-xf "' + Zip + '" -C "' + ExpandConstant('{app}') + '"', '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
-      RaiseException(FmtMessage(CustomMessage('UnpackFailed'), [PartName(I), IntToStr(Code)]));
+  Result := '';
+  Target := ExpandConstant('{tmp}\parts');
+  ErrorFile := ExpandConstant('{tmp}\unpack.txt');
+  ForceDirectories(Target);
+  Page := CreateOutputProgressPage(CustomMessage('LoadingTitle'), '');
+  Page.Show;
+  try
+    for I := 0 to PartCount - 1 do
+    begin
+      Zip := ExpandConstant('{tmp}\') + PartFile(I);
+      Page.SetText(FmtMessage(CustomMessage('Unpacking'), [PartName(I)]), '');
+      Page.SetProgress(I, PartCount);
+      Command := '/S /C ""' + ExpandConstant('{sys}\tar.exe') + '" -xf "' + Zip + '" -C "' + Target + '" 2> "' + ErrorFile + '""';
+      Code := -1;
+      if not Exec(ExpandConstant('{cmd}'), Command, '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
+      begin
+        Output := '';
+        LoadStringFromFile(ErrorFile, Output);
+        Log('Could not unpack ' + PartFile(I) + ' (' + IntToStr(Code) + '): ' + String(Output));
+        Result := FmtMessage(CustomMessage('UnpackFailed'), [PartName(I), IntToStr(Code), Trim(Copy(String(Output), 1, 400))]);
+        exit;
+      end;
+    end;
+  finally
+    Page.Hide;
   end;
-end;
-
-procedure CurStepChanged(CurStep: TSetupStep);
-begin
-  if CurStep = ssInstall then UnpackParts;
 end;
 #endif
 
@@ -233,6 +251,8 @@ begin
   Result := '';
 #ifdef Online
   Result := DownloadParts;
+  if Result <> '' then exit;
+  Result := UnpackParts;
   if Result <> '' then exit;
 #endif
   if RegQueryStringValue(HKCU, UninstallKey, 'UninstallString', Uninstaller) then
