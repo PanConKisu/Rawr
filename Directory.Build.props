@@ -7,6 +7,7 @@
     <Version>0.8.1</Version>
     <RawrRepository>PanConKisu/Rawr</RawrRepository>
     <RawrErrorReportDsn>https://4e71206dc029d727a79c14a4994846ea@o4512528252993537.ingest.us.sentry.io/4512528264658944</RawrErrorReportDsn>
+    <RawrDiscordClientId></RawrDiscordClientId>
     <SatelliteResourceLanguages>en;es</SatelliteResourceLanguages>
   </PropertyGroup>
 </Project>

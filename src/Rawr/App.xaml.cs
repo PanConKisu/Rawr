@@ -27,6 +27,9 @@ public partial class App : Application
     private ShellWindow? _shell;
     private SettingsWindow? _settingsWindow;
     private DetectedGame? _detectedGame;
+    private DateTimeOffset _gameSince;
+    private (string ExePath, string Name)? _gameName;
+    private Core.Discord.DiscordPresence? _discord;
     private RecorderState _lastRecorderState = RecorderState.Off;
 
     public static App Instance => (App)Current;
@@ -207,6 +210,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         _games?.Dispose();
+        _discord?.Dispose();
         _tray?.Dispose();
         _hotkeys?.Dispose();
         _timelapseHotkeys?.Dispose();
@@ -445,6 +449,10 @@ public partial class App : Application
 
     private void StartBackgroundServices(Action<RecorderService>? beforeStart = null)
     {
+        _discord = new Core.Discord.DiscordPresence(System.Reflection.Assembly.GetEntryAssembly()?
+            .GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute), false)
+            .OfType<System.Reflection.AssemblyMetadataAttribute>()
+            .FirstOrDefault(a => a.Key == "DiscordClientId")?.Value);
         Sounds = new SoundService();
         PrepareCustomSounds();
         PlayStartupSound();
@@ -488,6 +496,7 @@ public partial class App : Application
         _games.GameStarted += game =>
         {
             _detectedGame = game;
+            _gameSince = DateTimeOffset.UtcNow;
             if (Recorder is not null) _ = Recorder.FocusGameAsync(game);
             RefreshStatus();
         };
@@ -806,8 +815,33 @@ public partial class App : Application
         }
 
         UpdateAppIcon();
+        UpdateDiscordPresence();
 
         RecorderStatusChanged?.Invoke();
+    }
+
+    public bool DiscordPresenceAvailable => _discord?.IsConfigured == true;
+
+    private void UpdateDiscordPresence()
+    {
+        if (_discord is null) return;
+        if (!Settings.ShowDiscordPresence || Recorder?.State != RecorderState.Recording || _detectedGame is not { } game)
+        {
+            _discord.Show(null);
+            return;
+        }
+
+        if (_gameName is not { } cached || !string.Equals(cached.ExePath, game.ExePath, StringComparison.OrdinalIgnoreCase))
+        {
+            cached = (game.ExePath, OpenWindows.AppName(game.ExePath));
+            _gameName = cached;
+        }
+
+        if (_gameSince == default) _gameSince = DateTimeOffset.UtcNow;
+        _discord.Show(new Core.Discord.PresenceInfo(
+            Loc.F("discord.name", cached.Name),
+            Loc.F("discord.state", HotkeyText),
+            _gameSince));
     }
 
     private System.Windows.Media.ImageSource? _windowIcon;

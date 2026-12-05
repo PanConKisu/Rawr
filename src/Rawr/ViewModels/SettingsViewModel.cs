@@ -32,6 +32,7 @@ public sealed class SettingsViewModel : ObservableObject
     private string _userName;
     private bool _showOverlay;
     private bool _showOverlayInCaptures;
+    private bool _showDiscordPresence;
     private IconColorMode _iconColor;
     private bool _checkForUpdates;
     private bool _sendErrorReports;
@@ -50,6 +51,7 @@ public sealed class SettingsViewModel : ObservableObject
         _userName = settings.UserName ?? string.Empty;
         _showOverlay = settings.ShowOverlay;
         _showOverlayInCaptures = settings.ShowOverlayInCaptures;
+        _showDiscordPresence = settings.ShowDiscordPresence;
         _iconColor = settings.IconColor;
         _checkForUpdates = settings.CheckForUpdates;
         _sendErrorReports = settings.SendErrorReports;
@@ -161,6 +163,10 @@ public sealed class SettingsViewModel : ObservableObject
     public bool ShowOverlay { get => _showOverlay; set => Set(ref _showOverlay, value); }
 
     public bool ShowOverlayInCaptures { get => _showOverlayInCaptures; set => Set(ref _showOverlayInCaptures, value); }
+
+    public bool ShowDiscordPresence { get => _showDiscordPresence; set => Set(ref _showDiscordPresence, value); }
+
+    public bool DiscordPresenceUnavailable => App.Instance.DiscordPresenceAvailable == false;
 
     public bool OpenEditorAfterSave
     {
@@ -609,6 +615,7 @@ public sealed class SettingsViewModel : ObservableObject
         settings.UserName = _userName.Trim();
         settings.ShowOverlay = _showOverlay;
         settings.ShowOverlayInCaptures = _showOverlayInCaptures;
+        settings.ShowDiscordPresence = _showDiscordPresence;
         settings.IconColor = _iconColor;
         settings.CheckForUpdates = _checkForUpdates;
         settings.SendErrorReports = _sendErrorReports;
