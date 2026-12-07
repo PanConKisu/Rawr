@@ -99,6 +99,29 @@ public sealed partial class ReplayRecorder : IDisposable
         }
     }
 
+    private long? _backlogBase;
+
+    public double? ReadEncoderBacklogSeconds()
+    {
+        lock (_sessionLock)
+        {
+            if (_replay is not { IsActive: true } replay || Options is not { Fps: > 0 } options) return null;
+            try
+            {
+                long frames = replay.TotalFrames;
+                if (frames <= 0) return null;
+                var behind = (long)Obs.GetPerformanceStats().TotalComposedFrames - frames;
+                _backlogBase ??= behind;
+                return Math.Max(0, behind - _backlogBase.Value) / (double)options.Fps;
+            }
+            catch (Exception ex)
+            {
+                Log.Warn($"Could not read the encoder backlog: {ex.Message}");
+                return null;
+            }
+        }
+    }
+
     public FrameCounters? ReadFrameCounters()
     {
         lock (_sessionLock)
@@ -560,6 +583,7 @@ public sealed partial class ReplayRecorder : IDisposable
             for (var i = 0; i < _audioEncoders.Count; i++) _replay.WithAudioEncoder(_audioEncoders[i], takeOwnership: true, track: i);
 
             _replay.Saved += OnReplaySaved;
+            _backlogBase = null;
             if (!_replay.Start())
             {
                 throw new RecorderException(Loc.F("rec.startFailed", _replay.LastError ?? Loc.T("rec.unknownError")), RecorderFailure.StartFailed);

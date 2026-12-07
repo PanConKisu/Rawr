@@ -66,13 +66,19 @@ public sealed class RecorderService : IDisposable
 
     private const int StalledChecks = 3;
 
+    private readonly BacklogGuard _backlog = new();
+
+    public event Action<BacklogAction>? EncoderBehind;
+
     private async Task CheckStalledAsync()
     {
         if (_disposed || State != RecorderState.Recording || _saving || !_gate.Wait(0)) return;
         long frames;
+        double? backlog;
         try
         {
             frames = DebugFreezeFrames && _lastFrames >= 0 ? _lastFrames : _recorder.ReplayFrames;
+            backlog = _recorder.ReadEncoderBacklogSeconds();
         }
         finally
         {
@@ -83,6 +89,7 @@ public sealed class RecorderService : IDisposable
         {
             _lastFrames = frames;
             _stalledChecks = 0;
+            if (backlog is { } seconds) await CheckBacklogAsync(seconds);
             return;
         }
 
@@ -90,6 +97,19 @@ public sealed class RecorderService : IDisposable
         Log.Warn($"Replay buffer stalled: no new frames for {StalledChecks * 5} s (at {frames}); restarting the recorder");
         await RestartAfterStallAsync();
     }
+
+    private async Task CheckBacklogAsync(double seconds)
+    {
+        if (IsTimelapseRunning || IsLongRecording) return;
+        var action = _backlog.Observe(seconds, Environment.TickCount64);
+        if (action == BacklogAction.None) return;
+
+        Log.Warn($"Encoder backlog {seconds:0.0} s: {action} (level {_backlog.Level}/{BacklogGuard.MaxLevel}, {Describe(Effective(_settings))})");
+        await ApplyAsync(_settings, forceRestart: true);
+        if (State == RecorderState.Recording) EncoderBehind?.Invoke(action);
+    }
+
+    public string RecordingSummary => Describe(Effective(_settings));
 
     private async Task RestartAfterStallAsync(bool notify = true)
     {
@@ -157,9 +177,14 @@ public sealed class RecorderService : IDisposable
 
     private RecorderSettings Effective(RecorderSettings settings)
     {
-        if (!settings.AutoAdjustQuality || _governor.Level == 0) return settings;
-        var ladder = Ladder(settings);
-        return ladder[Math.Min(_governor.Level, ladder.Count - 1)];
+        var effective = settings;
+        if (settings.AutoAdjustQuality && _governor.Level > 0)
+        {
+            var ladder = Ladder(settings);
+            effective = ladder[Math.Min(_governor.Level, ladder.Count - 1)];
+        }
+
+        return _backlog.Level == 0 ? effective : AdaptiveQuality.Relief(effective, NativeHeight(effective), _backlog.Level);
     }
 
     private static IReadOnlyList<RecorderSettings> Ladder(RecorderSettings settings) => AdaptiveQuality.Ladder(settings, NativeHeight(settings));
@@ -279,6 +304,7 @@ public sealed class RecorderService : IDisposable
         var restoreQuality = _governor.Level > 0 && !settings.AutoAdjustQuality;
         if (previous.RequiresRestart(settings) || previous.AutoAdjustQuality != settings.AutoAdjustQuality) _governor.Reset();
         _lastCounters = null;
+        if (previous.RequiresRestart(settings)) _backlog.Reset();
         if (!forceRestart && running && !previous.RequiresRestart(settings) && !restoreQuality) return;
 
         if (!settings.Enabled)

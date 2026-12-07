@@ -27,6 +27,13 @@ public static class AdaptiveQuality
         return rungs;
     }
 
+    public static RecorderSettings Relief(RecorderSettings settings, int nativeHeight, int level)
+    {
+        var current = settings;
+        for (var i = 0; i < level; i++) current = HalfFps(current) ?? LowerResolution(current, nativeHeight) ?? current;
+        return current;
+    }
+
     public static int EffectiveHeight(RecorderSettings settings, int nativeHeight) =>
         settings.TargetHeight > 0 && settings.TargetHeight < nativeHeight ? settings.TargetHeight : nativeHeight;
 

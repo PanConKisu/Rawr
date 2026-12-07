@@ -470,6 +470,15 @@ public partial class App : Application
 
             RefreshStatus();
         };
+        Recorder.EncoderBehind += action =>
+        {
+            if (action != BacklogAction.Raise && Recorder is { } recorder)
+            {
+                _tray?.Notify(Loc.T("rec.behind.title"), Loc.F(action == BacklogAction.Lower ? "rec.behind.lowered" : "rec.behind.restarted", recorder.RecordingSummary));
+            }
+
+            RefreshStatus();
+        };
         Recorder.NoCompatibleEncoder += details => MemeDialog.Present(
             MemeKind.NoCodecs, Loc.T("meme.noEncoder.title"), Loc.T("meme.noEncoder.recorder"), details, _shell);
         Recorder.GameHooked += hookedExe =>
