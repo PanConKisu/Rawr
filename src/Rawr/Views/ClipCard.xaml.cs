@@ -110,6 +110,21 @@ public partial class ClipCard : UserControl
         if (Item is { } item) App.Instance.Clips.ToggleFavorite(item);
     }
 
+    private async void OnUploadClick(object sender, RoutedEventArgs e)
+    {
+        if (Item is { } item) await App.Instance.UploadAsync(item, Window.GetWindow(this));
+    }
+
+#if DEBUG
+    internal void DebugShowActions()
+    {
+        Actions.Visibility = Visibility.Visible;
+        FavoriteButton.Visibility = Visibility.Visible;
+    }
+
+    internal Task DebugUploadAsync() => Item is { } item ? App.Instance.UploadAsync(item, Window.GetWindow(this)) : Task.CompletedTask;
+#endif
+
     private void OnShowInFolderClick(object sender, RoutedEventArgs e)
     {
         if (Item is { } item) Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{item.FilePath}\"") { UseShellExecute = true });

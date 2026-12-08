@@ -73,6 +73,19 @@ public sealed class ClipItemViewModel(ClipFile file) : ObservableObject
 
     public string Details => $"{RelativeDate(File.Created)}  ·  {EditorViewModel.FormatSize(File.Size)}";
 
+    private double? _uploadProgress;
+
+    public double? UploadProgress
+    {
+        get => _uploadProgress;
+        set
+        {
+            if (Set(ref _uploadProgress, value)) OnPropertyChanged(nameof(IsUploading));
+        }
+    }
+
+    public bool IsUploading => _uploadProgress is not null;
+
     public bool IsFavorite
     {
         get => _isFavorite;
