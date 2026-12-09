@@ -50,6 +50,13 @@ public sealed class ClipsService
 
     public event Action<string, bool>? Notice;
 
+    public bool Announce(string text, bool isError)
+    {
+        if (Notice is null) return false;
+        Notice(text, isError);
+        return true;
+    }
+
     public IReadOnlyList<ClipItemViewModel> All => _all;
 
     public IReadOnlyList<ClipItemViewModel> Favorites => _all.Where(c => c.IsFavorite).ToList();

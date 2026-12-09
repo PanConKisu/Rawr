@@ -34,13 +34,18 @@ public partial class ShellWindow : Window
         Loc.Instance.LanguageChanged += OnLanguageChanged;
         Themes.ThemeManager.Changed += UpdateRecorderStatus;
         App.Instance.RecorderStatusChanged += UpdateRecorderStatus;
+        App.Instance.AccountChanged += UpdateAccountCard;
+        Loc.Instance.LanguageChanged += UpdateAccountCard;
         Activated += (_, _) => App.Instance.RecordActivity();
         Closed += (_, _) =>
         {
             Loc.Instance.LanguageChanged -= OnLanguageChanged;
             Themes.ThemeManager.Changed -= UpdateRecorderStatus;
             App.Instance.RecorderStatusChanged -= UpdateRecorderStatus;
+            App.Instance.AccountChanged -= UpdateAccountCard;
+            Loc.Instance.LanguageChanged -= UpdateAccountCard;
         };
+        UpdateAccountCard();
 
         _timelapseClock.Tick += (_, _) => UpdateRecorderStatus();
         Closed += (_, _) => _timelapseClock.Stop();
@@ -157,7 +162,7 @@ public partial class ShellWindow : Window
         RecTitle.Text = Loc.T(title);
 
         var settings = app.Settings.Recorder;
-        RecDetail.Text = Loc.F("side.rec.detail", app.HotkeyText, settings.SecondsBefore + settings.SecondsAfter);
+        RecDetail.Text = "· " + Loc.F("side.rec.detail", app.HotkeyText, settings.SecondsBefore + settings.SecondsAfter);
         RecSource.Text = state == RecorderState.Error
             ? recorder?.Error ?? string.Empty
             : app.CurrentGame is { } game ? Loc.F("side.rec.game", game.DisplayName) : Loc.T("side.rec.screen");
@@ -274,6 +279,24 @@ public partial class ShellWindow : Window
 
     private void OnSettingsClick(object sender, RoutedEventArgs e) => App.Instance.ShowSettings();
 
+    private void OnAccountClick(object sender, System.Windows.Input.MouseButtonEventArgs e) => App.Instance.ShowAccount(this);
+
+    private void OnAccountHover(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        if (AccountRow.IsMouseOver) AccountRow.SetResourceReference(Border.BackgroundProperty, "SurfaceHoverBrush");
+        else AccountRow.Background = Brushes.Transparent;
+    }
+
+    private void UpdateAccountCard()
+    {
+        var app = App.Instance;
+        var signedIn = app.SignedInAs;
+        AccountAvatar.Show(signedIn, signedIn is null ? null : app.ProfilePicture);
+        AccountName.Text = signedIn ?? Loc.T("nav.signIn");
+        AccountStatus.Text = Loc.T(signedIn is null ? "side.account.signedOut" : "side.account.signedIn");
+        AccountRow.ToolTip = signedIn is null ? Loc.T("login.title") : Loc.F("login.signedIn", signedIn);
+    }
+
     private void OnCaptureSourceClick(object sender, System.Windows.Input.MouseButtonEventArgs e) => App.Instance.ShowCaptureSource();
 
     private void OnAboutClick(object sender, RoutedEventArgs e) => new AboutWindow { Owner = this }.ShowDialog();
@@ -329,6 +352,24 @@ public partial class ShellWindow : Window
             await Task.Delay(800);
             EditorView.CaptureWindow(picker, pickerShot);
             picker.Close();
+        }
+
+        if (Get("--debug-signed-in") is { } account) App.Instance.CompleteSignIn(account, account, remember: false);
+        if (Get("--debug-profile-picture") is { } profilePicture) App.Instance.SetProfilePicture(profilePicture);
+
+        if (Get("--debug-login-screenshot") is { } loginShot)
+        {
+            var login = new LoginWindow { Owner = this };
+            login.Show();
+            await Task.Delay(500);
+            if (Get("--debug-login-submit") is { } attempt)
+            {
+                login.DebugSubmit(attempt);
+                await Task.Delay(1200);
+            }
+
+            EditorView.CaptureWindow(login, loginShot);
+            login.Close();
         }
 
         if (!args.Any(a => a is "--debug-page" or "--debug-shell-screenshot" or "--debug-gallery-scroll")) return;
@@ -424,6 +465,16 @@ public partial class ShellWindow : Window
         {
             firstCard.DebugBeginRename();
             await Task.Delay(300);
+        }
+
+        if (FindCard(this) is { } uploadCard)
+        {
+            if (args.Contains("--debug-card-actions")) uploadCard.DebugShowActions();
+            if (args.Contains("--debug-upload-first"))
+            {
+                _ = uploadCard.DebugUploadAsync();
+                await Task.Delay(int.TryParse(Get("--debug-upload-wait"), out var uploadWait) ? uploadWait : 1000);
+            }
         }
 
         static ClipCard? FindCard(DependencyObject parent)

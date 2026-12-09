@@ -61,6 +61,159 @@ public partial class App : Application
 
     public event Action? StreakChanged;
 
+    public Core.Accounts.IAccountService Accounts { get; private set; } = new Core.Accounts.OfflineAccountService();
+
+    public string? SignedInAs { get; private set; }
+
+    public event Action? AccountChanged;
+
+    public void CompleteSignIn(string displayName, string username, bool remember)
+    {
+        SignedInAs = displayName;
+        Settings.RememberedAccount = remember ? username : null;
+        Settings.Save();
+        AccountChanged?.Invoke();
+    }
+
+    public void SignOut()
+    {
+        SignedInAs = null;
+        AccountChanged?.Invoke();
+    }
+
+    private const int PictureSize = 256;
+    private System.Windows.Media.ImageSource? _profilePicture;
+    private bool _profilePictureLoaded;
+
+    private string ProfilePicturePath =>
+        Path.Combine(Path.GetDirectoryName(Path.GetFullPath(Settings.FilePath ?? AppSettings.DefaultPath))!, "profile.png");
+
+    public System.Windows.Media.ImageSource? ProfilePicture
+    {
+        get
+        {
+            if (_profilePictureLoaded) return _profilePicture;
+            _profilePictureLoaded = true;
+            try
+            {
+                _profilePicture = File.Exists(ProfilePicturePath) ? LoadPicture(ProfilePicturePath) : null;
+            }
+            catch (Exception ex) when (ex is IOException or NotSupportedException or FileFormatException or UnauthorizedAccessException)
+            {
+                Log.Warn($"Could not load the profile picture: {ex.Message}");
+                _profilePicture = null;
+            }
+
+            return _profilePicture;
+        }
+    }
+
+    public bool SetProfilePicture(string? sourcePath)
+    {
+        try
+        {
+            if (sourcePath is null)
+            {
+                if (File.Exists(ProfilePicturePath)) File.Delete(ProfilePicturePath);
+            }
+            else
+            {
+                var source = LoadPicture(sourcePath) as System.Windows.Media.Imaging.BitmapSource
+                             ?? throw new NotSupportedException("not a bitmap");
+                var side = Math.Min(source.PixelWidth, source.PixelHeight);
+                var square = new System.Windows.Media.Imaging.CroppedBitmap(source,
+                    new Int32Rect((source.PixelWidth - side) / 2, (source.PixelHeight - side) / 2, side, side));
+                var scale = (double)PictureSize / side;
+                var scaled = new System.Windows.Media.Imaging.TransformedBitmap(square, new System.Windows.Media.ScaleTransform(scale, scale));
+                var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+                encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(scaled));
+                Directory.CreateDirectory(Path.GetDirectoryName(ProfilePicturePath)!);
+                using var file = File.Create(ProfilePicturePath);
+                encoder.Save(file);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException
+                                       or FileFormatException or ArgumentException or InvalidOperationException)
+        {
+            Log.Warn($"Could not change the profile picture: {ex.Message}");
+            return false;
+        }
+
+        _profilePictureLoaded = false;
+        AccountChanged?.Invoke();
+        return true;
+    }
+
+    private static System.Windows.Media.ImageSource LoadPicture(string path)
+    {
+        var image = new System.Windows.Media.Imaging.BitmapImage();
+        image.BeginInit();
+        image.UriSource = new Uri(Path.GetFullPath(path), UriKind.Absolute);
+        image.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+        image.CreateOptions = System.Windows.Media.Imaging.BitmapCreateOptions.IgnoreImageCache;
+        image.EndInit();
+        image.Freeze();
+        return image;
+    }
+
+    public void ShowAccount(Window? owner)
+    {
+        var login = new LoginWindow();
+        if (owner is { IsVisible: true }) login.Owner = owner;
+        login.ShowDialog();
+    }
+
+    public Core.Accounts.IUploadService Uploads { get; private set; } = new Core.Accounts.OfflineUploadService();
+
+    public async Task UploadAsync(ClipItemViewModel item, Window? owner)
+    {
+        if (item.IsUploading) return;
+        if (SignedInAs is null)
+        {
+            ShowAccount(owner);
+            if (SignedInAs is null) return;
+        }
+
+        item.UploadProgress = 0;
+        Core.Accounts.UploadResult result;
+        try
+        {
+            var progress = new Progress<double>(p => item.UploadProgress = Math.Clamp(p, 0, 1));
+            result = await Uploads.UploadAsync(item.FilePath, SignedInAs, progress);
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TimeoutException or IOException)
+        {
+            Log.Warn($"Upload of {item.Name} failed: {ex.Message}");
+            result = Core.Accounts.UploadResult.Failure(Core.Accounts.UploadError.Network);
+        }
+        finally
+        {
+            item.UploadProgress = null;
+        }
+
+        if (result.Succeeded && result.Link is { } link)
+        {
+            try
+            {
+                Clipboard.SetText(link);
+            }
+            catch (System.Runtime.InteropServices.ExternalException ex)
+            {
+                Log.Warn($"Could not copy the upload link: {ex.Message}");
+            }
+        }
+
+        var text = result.Error switch
+        {
+            null => Loc.F("upload.done", item.Name),
+            Core.Accounts.UploadError.FileMissing => Loc.F("upload.missing", item.Name),
+            Core.Accounts.UploadError.Network => Loc.F("upload.failed", item.Name),
+            Core.Accounts.UploadError.NotSignedIn => Loc.T("upload.signIn"),
+            _ => Loc.T("upload.unavailable"),
+        };
+        if (!Clips.Announce(text, !result.Succeeded)) _tray?.Notify("Rawr", text);
+    }
+
     public string HotkeyText => HotkeyGesture.TryParse(Settings.Recorder.Hotkey, out var gesture) ? gesture.ToString() : Settings.Recorder.Hotkey;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -85,6 +238,13 @@ public partial class App : Application
         IReadOnlyList<string> migrated = debugRun ? [] : LegacyMigration.MoveAppData();
         Settings = AppSettings.Load(settingsPath);
         Reporter = new ErrorReporter(() => !debugRun && Settings.SendErrorReports);
+#if DEBUG
+        if (args.Contains("--debug-accept-login"))
+        {
+            Accounts = new Core.Accounts.PreviewAccountService();
+            Uploads = new Core.Accounts.PreviewUploadService();
+        }
+#endif
 #if DEBUG
         if (args.Contains("--debug-report-test"))
         {
