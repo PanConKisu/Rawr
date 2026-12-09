@@ -101,6 +101,11 @@ public sealed partial class ReplayRecorder : IDisposable
 
     private long? _backlogBase;
 
+    public void ResetEncoderBacklog()
+    {
+        lock (_sessionLock) _backlogBase = null;
+    }
+
     public double? ReadEncoderBacklogSeconds()
     {
         lock (_sessionLock)
@@ -110,7 +115,8 @@ public sealed partial class ReplayRecorder : IDisposable
             {
                 long frames = replay.TotalFrames;
                 if (frames <= 0) return null;
-                var behind = (long)Obs.GetPerformanceStats().TotalComposedFrames - frames;
+                var stats = Obs.GetPerformanceStats();
+                var behind = (long)stats.TotalComposedFrames - (long)stats.LaggedFrames - frames;
                 _backlogBase ??= behind;
                 return Math.Max(0, behind - _backlogBase.Value) / (double)options.Fps;
             }

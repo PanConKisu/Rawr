@@ -41,6 +41,7 @@ public sealed class RecorderService : IDisposable
         _loadMonitor = new DispatcherTimer(DispatcherPriority.Background, ui) { Interval = TimeSpan.FromSeconds(2) };
         _loadMonitor.Tick += async (_, _) => await CheckLoadAsync();
         _loadMonitor.Start();
+        Microsoft.Win32.SystemEvents.PowerModeChanged += OnPowerModeChanged;
         _recorder.ModuleLoading += module => _ui.BeginInvoke(() => Progress?.Invoke(Loc.F("loading.module", module)));
         _recorder.GameHooked += exe => _ui.BeginInvoke(() =>
         {
@@ -70,8 +71,32 @@ public sealed class RecorderService : IDisposable
 
     public event Action<BacklogAction>? EncoderBehind;
 
+    private static readonly TimeSpan WakeGrace = TimeSpan.FromSeconds(60);
+
+    private long _lastCheck;
+    private long _quietUntil;
+
+    private void OnPowerModeChanged(object? sender, Microsoft.Win32.PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == Microsoft.Win32.PowerModes.Resume) _ui.BeginInvoke(() => StartWakeGrace("the PC woke up"));
+    }
+
+    private void StartWakeGrace(string reason)
+    {
+        Log.Info($"Recorder checks paused for {WakeGrace.TotalSeconds:0} s: {reason}");
+        _quietUntil = Environment.TickCount64 + (long)WakeGrace.TotalMilliseconds;
+        _stalledChecks = 0;
+        _lastFrames = -1;
+        _recorder.ResetEncoderBacklog();
+    }
+
     private async Task CheckStalledAsync()
     {
+        var now = Environment.TickCount64;
+        var gap = _lastCheck == 0 ? 0 : now - _lastCheck;
+        _lastCheck = now;
+        if (gap > 30_000) StartWakeGrace($"no check for {gap / 1000} s");
+        if (now < _quietUntil) return;
         if (_disposed || State != RecorderState.Recording || _saving || !_gate.Wait(0)) return;
         long frames;
         double? backlog;
@@ -619,6 +644,7 @@ public sealed class RecorderService : IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         _watchdog.Stop();
         _loadMonitor.Stop();
         _gate.Wait(TimeSpan.FromSeconds(15));
@@ -764,6 +790,7 @@ public sealed class RecorderService : IDisposable
             Error = error;
             _stalledChecks = 0;
             _lastFrames = -1;
+            _lastCheck = 0;
             if (state == RecorderState.Recording) _watchdog.Start();
             else _watchdog.Stop();
             StateChanged?.Invoke();

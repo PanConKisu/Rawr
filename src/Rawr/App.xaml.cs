@@ -204,6 +204,16 @@ public partial class App : Application
         HandleArguments(args);
     }
 
+    private long? _lastRestartNotice;
+
+    private bool ShouldNotifyRestart()
+    {
+        var now = Environment.TickCount64;
+        if (_lastRestartNotice is { } last && now - last < 30 * 60_000) return false;
+        _lastRestartNotice = now;
+        return true;
+    }
+
     protected override void OnExit(ExitEventArgs e)
     {
         _games?.Dispose();
@@ -459,7 +469,7 @@ public partial class App : Application
         Recorder.SaveFailed += message => _tray?.Notify(Loc.T("clip.failed.title"), message);
         Recorder.Recovered += () =>
         {
-            _tray?.Notify(Loc.T("rec.recovered.title"), Loc.T("rec.recovered.body"));
+            if (ShouldNotifyRestart()) _tray?.Notify(Loc.T("rec.recovered.title"), Loc.T("rec.recovered.body"));
         };
         Recorder.QualityChanged += change =>
         {
@@ -472,7 +482,7 @@ public partial class App : Application
         };
         Recorder.EncoderBehind += action =>
         {
-            if (action != BacklogAction.Raise && Recorder is { } recorder)
+            if ((action == BacklogAction.Lower || (action == BacklogAction.Restart && ShouldNotifyRestart())) && Recorder is { } recorder)
             {
                 _tray?.Notify(Loc.T("rec.behind.title"), Loc.F(action == BacklogAction.Lower ? "rec.behind.lowered" : "rec.behind.restarted", recorder.RecordingSummary));
             }
