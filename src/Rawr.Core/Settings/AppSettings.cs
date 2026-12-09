@@ -50,6 +50,8 @@ public sealed class AppSettings
 
     public bool ShowOverlayInCaptures { get; set; }
 
+    public bool ShowDiscordPresence { get; set; } = true;
+
     public string? LastVersion { get; set; }
 
     public List<string> Favorites { get; set; } = [];

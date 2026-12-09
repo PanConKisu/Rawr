@@ -187,6 +187,15 @@
                             </StackPanel>
                         </Border>
 
+                        <Border Style="{StaticResource SettingTile}" Tag="{l:T settings.keywords.discordPresence}">
+                            <StackPanel>
+                                <CheckBox Style="{StaticResource SwitchStyle}" Content="{l:T settings.discordPresence}" IsChecked="{Binding ShowDiscordPresence}"/>
+                                <TextBlock Text="{l:T settings.discordPresence.hint}" Style="{StaticResource Hint}" Margin="46,4,0,0"/>
+                                <TextBlock Text="{l:T settings.discordPresence.unavailable}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap"
+                                           Margin="46,8,0,0" Visibility="{Binding DiscordPresenceUnavailable, Converter={StaticResource BoolToVis}}"/>
+                            </StackPanel>
+                        </Border>
+
                         <Border Style="{StaticResource SettingTile}">
                             <StackPanel>
                                 <CheckBox Style="{StaticResource SwitchStyle}" Content="{l:T settings.updates}" IsChecked="{Binding CheckForUpdates}"

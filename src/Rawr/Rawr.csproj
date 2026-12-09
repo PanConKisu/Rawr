@@ -27,6 +27,7 @@
   <ItemGroup>
     <AssemblyMetadata Include="Repository" Value="$(RawrRepository)" />
     <AssemblyMetadata Include="ErrorReportDsn" Value="$(RawrErrorReportDsn)" />
+    <AssemblyMetadata Include="DiscordClientId" Value="$(RawrDiscordClientId)" />
   </ItemGroup>
 
   <ItemGroup>
