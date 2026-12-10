@@ -857,10 +857,40 @@ public partial class App : Application
         }
 
         if (_gameSince == default) _gameSince = DateTimeOffset.UtcNow;
+        var icons = DiscordIcons;
         _discord.Show(new Core.Discord.PresenceInfo(
             Loc.F("discord.name", cached.Name),
             Loc.F("discord.state", HotkeyText),
-            _gameSince));
+            _gameSince)
+        {
+            GameName = cached.Name,
+            GameIcon = icons?.Find(game.ExePath),
+            AppIcon = icons?.AppIcon,
+        });
+    }
+
+    private Core.Discord.DiscordGameIcons? _discordIcons;
+    private static System.Net.Http.HttpClient? _discordHttp;
+
+    private Core.Discord.DiscordGameIcons? DiscordIcons
+    {
+        get
+        {
+            if (_discordIcons is not null || _discord is not { IsConfigured: true } discord) return _discordIcons;
+            _discordHttp ??= new System.Net.Http.HttpClient { Timeout = TimeSpan.FromMinutes(2) };
+            _discordHttp.DefaultRequestHeaders.UserAgent.TryParseAdd($"Rawr/{UpdateService.CurrentVersionText}");
+            _discordIcons = new Core.Discord.DiscordGameIcons(
+                Path.Combine(Core.AppPaths.Local, "discord-games.json"), discord.ClientId,
+                (url, ct) => _discordHttp.GetStreamAsync(url, ct));
+            _ = LoadDiscordIconsAsync(_discordIcons);
+            return _discordIcons;
+        }
+    }
+
+    private async Task LoadDiscordIconsAsync(Core.Discord.DiscordGameIcons icons)
+    {
+        await Task.Run(() => icons.LoadAsync());
+        UpdateDiscordPresence();
     }
 
     private System.Windows.Media.ImageSource? _windowIcon;

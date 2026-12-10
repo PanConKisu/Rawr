@@ -7,7 +7,14 @@ using Rawr.Core.Diagnostics;
 
 namespace Rawr.Core.Discord;
 
-public sealed record PresenceInfo(string Title, string State, DateTimeOffset Since);
+public sealed record PresenceInfo(string Title, string State, DateTimeOffset Since)
+{
+    public string? GameName { get; init; }
+
+    public string? GameIcon { get; init; }
+
+    public string? AppIcon { get; init; }
+}
 
 public enum DiscordOp
 {
@@ -43,6 +50,8 @@ public sealed class DiscordPresence : IDisposable
     }
 
     public bool IsConfigured => _clientId.Length > 0;
+
+    public string ClientId => _clientId;
 
     public bool IsConnected => _pipe?.IsConnected == true;
 
@@ -100,7 +109,7 @@ public sealed class DiscordPresence : IDisposable
 
     public static string ActivityJson(PresenceInfo? presence, int processId, string nonce)
     {
-        JsonNode? activity = presence is null
+        JsonObject? activity = presence is null
             ? null
             : new JsonObject
             {
@@ -111,6 +120,7 @@ public sealed class DiscordPresence : IDisposable
                 ["type"] = 0,
                 ["status_display_type"] = 2,
             };
+        if (activity is not null && Assets(presence!) is { } assets) activity["assets"] = assets;
         var message = new JsonObject
         {
             ["cmd"] = "SET_ACTIVITY",
@@ -118,6 +128,24 @@ public sealed class DiscordPresence : IDisposable
             ["nonce"] = nonce,
         };
         return message.ToJsonString();
+    }
+
+    private static JsonObject? Assets(PresenceInfo presence)
+    {
+        if (presence.GameIcon is { } game)
+        {
+            var assets = new JsonObject { ["large_image"] = game };
+            if (presence.GameName is { } name) assets["large_text"] = Fit(name);
+            if (presence.AppIcon is { } app)
+            {
+                assets["small_image"] = app;
+                assets["small_text"] = "Rawr";
+            }
+
+            return assets;
+        }
+
+        return presence.AppIcon is { } icon ? new JsonObject { ["large_image"] = icon, ["large_text"] = "Rawr" } : null;
     }
 
     public void Dispose()
@@ -146,7 +174,7 @@ public sealed class DiscordPresence : IDisposable
 
             var handshake = new JsonObject { ["v"] = 1, ["client_id"] = _clientId }.ToJsonString();
             await pipe.WriteAsync(EncodeFrame(DiscordOp.Handshake, handshake)).ConfigureAwait(false);
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
             var (op, json) = await ReadFrameAsync(pipe, timeout.Token).ConfigureAwait(false);
             if (op != DiscordOp.Frame || !json.Contains("\"READY\"", StringComparison.Ordinal))
             {
