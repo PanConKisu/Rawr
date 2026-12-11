@@ -13,6 +13,8 @@ public sealed class MpvHost : HwndHost
     private const int WS_CLIPCHILDREN = 0x02000000;
     private const int WS_CLIPSIBLINGS = 0x04000000;
     private const int WM_LBUTTONDOWN = 0x0201;
+    private const int WM_LBUTTONDBLCLK = 0x0203;
+    private const uint CS_DBLCLKS = 0x0008;
     private const int WM_DROPFILES = 0x0233;
     private const int BLACK_BRUSH = 4;
     private const int IDC_ARROW = 32512;
@@ -26,6 +28,8 @@ public sealed class MpvHost : HwndHost
     public event EventHandler? HandleCreated;
 
     public event EventHandler? VideoClicked;
+
+    public event EventHandler? VideoDoubleClicked;
 
     public event EventHandler<string[]>? FilesDropped;
 
@@ -56,6 +60,10 @@ public sealed class MpvHost : HwndHost
         {
             case WM_LBUTTONDOWN:
                 VideoClicked?.Invoke(this, EventArgs.Empty);
+                handled = true;
+                return IntPtr.Zero;
+            case WM_LBUTTONDBLCLK:
+                VideoDoubleClicked?.Invoke(this, EventArgs.Empty);
                 handled = true;
                 return IntPtr.Zero;
             case WM_DROPFILES:
@@ -99,6 +107,7 @@ public sealed class MpvHost : HwndHost
             var wc = new WNDCLASSEXW
             {
                 cbSize = (uint)Marshal.SizeOf<WNDCLASSEXW>(),
+                style = CS_DBLCLKS,
                 lpfnWndProc = GetProcAddress(GetModuleHandleW("user32.dll"), "DefWindowProcW"),
                 hInstance = GetModuleHandleW(null),
                 hCursor = LoadCursorW(IntPtr.Zero, IDC_ARROW),

@@ -58,8 +58,7 @@ public static class OpenWindows
         try
         {
             var info = FileVersionInfo.GetVersionInfo(exePath);
-            if (!string.IsNullOrWhiteSpace(info.FileDescription)) return info.FileDescription.Trim();
-            if (!string.IsNullOrWhiteSpace(info.ProductName)) return info.ProductName.Trim();
+            return Core.Clips.ProgramNames.Pick(info.FileDescription, info.ProductName, Path.GetFileNameWithoutExtension(exePath));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {

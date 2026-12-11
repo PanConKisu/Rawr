@@ -53,6 +53,10 @@ public sealed class MpvPlayer : IDisposable
             ("sub-auto", "no"),
             ("hr-seek-framedrop", "no"),
             ("volume-max", "200"),
+            ("osd-font-size", "44"),
+            ("osd-border-size", "2"),
+            ("osd-align-x", "center"),
+            ("osd-align-y", "center"),
         ];
         foreach (var (name, value) in options) SetOption(name, value);
 #if DEBUG
@@ -121,6 +125,12 @@ public sealed class MpvPlayer : IDisposable
 
     public void SetSpeed(double speed) =>
         CommandAsync("set", "speed", Math.Clamp(speed, 0.01, 100).ToString("0.####", CultureInfo.InvariantCulture));
+
+    public void SetVolume(double percent) =>
+        CommandAsync("set", "volume", Math.Clamp(percent, 0, 200).ToString("0", CultureInfo.InvariantCulture));
+
+    public void ShowText(string text, TimeSpan duration) =>
+        CommandAsync("show-text", text, ((int)duration.TotalMilliseconds).ToString(CultureInfo.InvariantCulture), "0");
 
     public void SetAudioGraph(string? graph)
     {

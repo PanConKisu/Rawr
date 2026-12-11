@@ -310,6 +310,20 @@
                                     <TextBlock Text="{Binding TimelapseHotkeyError}" Style="{StaticResource FieldError}"
                                                Visibility="{Binding TimelapseHotkeyError, Converter={StaticResource NotEmptyToVis}}"/>
                                     <TextBlock Text="{l:T settings.timelapseHotkey.tip}" Style="{StaticResource Hint}"/>
+                                    <Grid Margin="0,12,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="80"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{l:T settings.timelapseHold}" Foreground="{DynamicResource TextMutedBrush}"
+                                                   VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                        <Slider Grid.Column="1" Minimum="0" Maximum="5" SmallChange="0.5" LargeChange="1" TickFrequency="0.5"
+                                                IsSnapToTickEnabled="True" Value="{Binding TimelapseHoldSeconds}" VerticalAlignment="Center"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding TimelapseHoldText}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                   FontWeight="SemiBold" Typography.NumeralAlignment="Tabular"/>
+                                    </Grid>
+                                    <TextBlock Text="{l:T settings.timelapseHold.hint}" Style="{StaticResource Hint}" TextWrapping="Wrap"/>
                                 </StackPanel>
                             </Grid>
                         </Border>
@@ -355,9 +369,15 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
                                 <TextBlock Text="{l:T settings.clipsFolder}" Style="{StaticResource FieldLabel}"/>
                                 <TextBox Grid.Column="1" Style="{StaticResource InputBox}" Text="{Binding ClipsFolder, UpdateSourceTrigger=LostFocus}"/>
                                 <Button Grid.Column="2" Content="{l:T common.browse}" Margin="8,0,0,0" Click="OnBrowseFolderClick"/>
+                                <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{l:T settings.clipsFolder.hint}" Style="{StaticResource Hint}"
+                                           TextWrapping="Wrap" Margin="0,6,0,0"/>
                             </Grid>
                         </Border>
                     </StackPanel>

@@ -460,11 +460,16 @@ public sealed class RecorderService : IDisposable
 
     public event Action<string>? TimelapseFailed;
 
-    public Task ToggleTimelapseAsync() => IsTimelapseRunning ? StopTimelapseAsync() : StartTimelapseAsync();
+    private bool _timelapseStarting;
+    private bool _stopTimelapseWhenStarted;
+
+    public bool IsTimelapseActive => IsTimelapseRunning || _timelapseStarting;
+
+    public Task ToggleTimelapseAsync() => IsTimelapseActive ? StopTimelapseAsync() : StartTimelapseAsync();
 
     public async Task StartTimelapseAsync()
     {
-        if (IsTimelapseRunning) return;
+        if (IsTimelapseActive) return;
         if (State != RecorderState.Recording)
         {
             TimelapseFailed?.Invoke(Loc.T("timelapse.needsRecorder"));
@@ -474,6 +479,8 @@ public sealed class RecorderService : IDisposable
         var speed = Math.Max(1, _settings.TimelapseSpeed);
         var fps = _recorder.Options?.Fps ?? 60;
         var raw = TimelapseFile.NewRawPath(_settings.ResolvedClipsFolder, DateTime.Now);
+        _timelapseStarting = true;
+        _stopTimelapseWhenStarted = false;
         try
         {
             await RunGatedAsync(() => _recorder.StartTimelapse(raw, TimelapseFile.Divisor(fps, speed)));
@@ -484,16 +491,27 @@ public sealed class RecorderService : IDisposable
             TimelapseFailed?.Invoke(ex.Message);
             return;
         }
+        finally
+        {
+            _timelapseStarting = false;
+        }
 
         _timelapseSpeed = speed;
         TimelapseStartedAt = DateTime.Now;
         IsTimelapseRunning = true;
         TimelapseStarted?.Invoke();
         StateChanged?.Invoke();
+        if (_stopTimelapseWhenStarted) await StopTimelapseAsync();
     }
 
     public async Task StopTimelapseAsync()
     {
+        if (_timelapseStarting)
+        {
+            _stopTimelapseWhenStarted = true;
+            return;
+        }
+
         if (!IsTimelapseRunning) return;
         string? raw = null;
         await RunGatedAsync(() => raw = _recorder.StopTimelapse());

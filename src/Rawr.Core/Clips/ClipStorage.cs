@@ -13,8 +13,8 @@ public static class ClipStorage
     {
         if (limitBytes <= 0 || !Directory.Exists(folder)) return [];
 
-        var clips = new DirectoryInfo(folder).EnumerateFiles()
-            .Where(f => ClipExtensions.Contains(f.Extension))
+        var clips = new DirectoryInfo(folder).EnumerateFiles("*", SearchOption.AllDirectories)
+            .Where(f => ClipExtensions.Contains(f.Extension) && !ClipLibrary.IsTemporary(f.Name))
             .OrderBy(f => f.CreationTimeUtc)
             .ToList();
 

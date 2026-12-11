@@ -72,6 +72,14 @@ public partial class EditorView : UserControl
             TogglePlay();
             Keyboard.Focus(this);
         };
+        VideoHost.VideoDoubleClicked += (_, _) =>
+        {
+            TogglePlay();
+            ToggleFullscreen();
+            Keyboard.Focus(this);
+        };
+        VolumeSlider.Value = Math.Clamp(_settings.EditorVolume, 0, 100);
+        UpdateVolumeUi();
         VideoHost.FilesDropped += async (_, files) => await OpenFirstSupportedAsync(files);
 
         AddHandler(TimelineEvents.SeekRequestedEvent, new SeekRequestedEventHandler(OnSeekRequested));
@@ -204,7 +212,126 @@ public partial class EditorView : UserControl
 
     private void OnSettingsClick(object sender, RoutedEventArgs e) => App.Instance.ShowSettings();
 
-    private void OnBackClick(object sender, RoutedEventArgs e) => BackRequested?.Invoke();
+    private void OnBackClick(object sender, RoutedEventArgs e) => RequestBack();
+
+    private void RequestBack()
+    {
+        if (HasUnsavedChanges)
+        {
+            var text = Loc.T("editor.leave.unsaved");
+            var answer = HostWindow is { } owner
+                ? MessageBox.Show(owner, text, "Rawr", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No)
+                : MessageBox.Show(text, "Rawr", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+            if (answer != MessageBoxResult.Yes) return;
+        }
+
+        ExitFullscreen();
+        BackRequested?.Invoke();
+    }
+
+    private string? _savedState;
+
+    private string EditState() => string.Join("|",
+        _vm.FilePath,
+        FormattableString.Invariant($"{_vm.InPoint:0.000}-{_vm.OutPoint:0.000}"),
+        string.Join(";", _vm.Edits.Parts.Select(p => FormattableString.Invariant($"{p.Start:0.000},{p.End:0.000},{p.Removed},{p.Speed}"))),
+        string.Join(";", _vm.Tracks.Select(t => FormattableString.Invariant($"{t.Enabled},{t.Volume:0.###}"))));
+
+    public bool HasUnsavedChanges => _vm.HasFile && _savedState is not null && EditState() != _savedState;
+
+    private bool _fullscreen;
+    private (WindowStyle Style, ResizeMode Resize, WindowState State) _windowBefore;
+    private Thickness _layoutMargin;
+    private readonly List<(UIElement Element, Visibility Visibility)> _hiddenForFullscreen = [];
+
+    private void ToggleFullscreen()
+    {
+        if (_fullscreen) ExitFullscreen();
+        else EnterFullscreen();
+    }
+
+    private void EnterFullscreen()
+    {
+        if (_fullscreen || !_vm.HasFile || HostWindow is not { } window) return;
+        _fullscreen = true;
+        _windowBefore = (window.WindowStyle, window.ResizeMode, window.WindowState);
+        _hiddenForFullscreen.Clear();
+        foreach (UIElement child in LayoutRoot.Children)
+        {
+            if (ReferenceEquals(child, VideoArea)) continue;
+            _hiddenForFullscreen.Add((child, child.Visibility));
+            child.Visibility = Visibility.Collapsed;
+        }
+
+        _hiddenForFullscreen.Add((VolumePanel, VolumePanel.Visibility));
+        VolumePanel.Visibility = Visibility.Collapsed;
+        _layoutMargin = LayoutRoot.Margin;
+        LayoutRoot.Margin = new Thickness(0);
+        VideoFrame.CornerRadius = new CornerRadius(0);
+        VideoFrame.BorderThickness = new Thickness(0);
+        window.WindowStyle = WindowStyle.None;
+        window.ResizeMode = ResizeMode.NoResize;
+        if (window.WindowState == WindowState.Maximized) window.WindowState = WindowState.Normal;
+        window.WindowState = WindowState.Maximized;
+    }
+
+    private void ExitFullscreen()
+    {
+        if (!_fullscreen) return;
+        _fullscreen = false;
+        foreach (var (element, visibility) in _hiddenForFullscreen) element.Visibility = visibility;
+        _hiddenForFullscreen.Clear();
+        LayoutRoot.Margin = _layoutMargin;
+        VideoFrame.CornerRadius = new CornerRadius(12);
+        VideoFrame.BorderThickness = new Thickness(1);
+        if (HostWindow is not { } window) return;
+        window.WindowState = WindowState.Normal;
+        window.WindowStyle = _windowBefore.Style;
+        window.ResizeMode = _windowBefore.Resize;
+        window.WindowState = _windowBefore.State;
+    }
+
+    private bool _hintPending;
+
+    private void ShowFullscreenHint()
+    {
+        if (!_hintPending || _player is null) return;
+        _hintPending = false;
+        if (_settings.FullscreenHintsShown >= 2) return;
+        _settings.FullscreenHintsShown++;
+        _settings.Save();
+        _player.ShowText(Loc.T("editor.fullscreenHint"), TimeSpan.FromSeconds(2));
+    }
+
+    private double _volumeBeforeMute = 100;
+
+    private void OnVolumeChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        _settings.EditorVolume = e.NewValue;
+        _player?.SetVolume(e.NewValue);
+        UpdateVolumeUi();
+    }
+
+    private void OnMuteClick(object sender, RoutedEventArgs e)
+    {
+        if (VolumeSlider.Value > 0)
+        {
+            _volumeBeforeMute = VolumeSlider.Value;
+            VolumeSlider.Value = 0;
+        }
+        else
+        {
+            VolumeSlider.Value = _volumeBeforeMute > 0 ? _volumeBeforeMute : 100;
+        }
+    }
+
+    private void UpdateVolumeUi()
+    {
+        if (VolumeText is null || MuteButton is null) return;
+        var volume = VolumeSlider.Value;
+        VolumeText.Text = volume.ToString("0", Loc.Instance.Culture);
+        MuteButton.Content = volume <= 0 ? "\uE74F" : volume < 34 ? "\uE993" : volume < 67 ? "\uE994" : "\uE995";
+    }
 
     private async Task OpenFileAsync(string path)
     {
@@ -250,6 +377,8 @@ public partial class EditorView : UserControl
             foreach (var track in _vm.Tracks) track.PropertyChanged -= OnTrackPropertyChanged;
             _vm.LoadMedia(info);
             foreach (var track in _vm.Tracks) track.PropertyChanged += OnTrackPropertyChanged;
+            _savedState = EditState();
+            _hintPending = true;
 
             if (HostWindow is { } window) window.Title = $"{info.FileName} — Rawr";
             _settings.LastOpenFolder = Path.GetDirectoryName(path);
@@ -391,7 +520,9 @@ public partial class EditorView : UserControl
             player.Ready += () =>
             {
                 if (_vm.IsLoadingClip) SetLoading(false);
+                ShowFullscreenHint();
             };
+            player.SetVolume(VolumeSlider.Value);
             _player = player;
             _vm.PlayerError = null;
             return player;
@@ -613,7 +744,9 @@ public partial class EditorView : UserControl
                 fallback = encoder.IsHardware ? EncoderDetector.SoftwareFallback(encoders, encoder) : null;
             }
 
-            var output = overwrite ? OutputPaths.TempPathFor(sourcePath) : OutputPaths.NewCopyPath(sourcePath);
+            var editsFolder = ClipFolders.Edits(_settings.Recorder.ResolvedClipsFolder);
+            if (!overwrite) Directory.CreateDirectory(editsFolder);
+            var output = overwrite ? OutputPaths.TempPathFor(sourcePath) : OutputPaths.NewCopyPath(sourcePath, folder: editsFolder);
             var request = new ExportRequest
             {
                 Source = media,
@@ -670,6 +803,7 @@ public partial class EditorView : UserControl
             }
             else
             {
+                _savedState = EditState();
                 _vm.ShowStatus(Loc.F("export.copySaved", Path.GetFileName(finalPath), size, seconds, how), finalPath);
             }
         }
@@ -897,6 +1031,13 @@ public partial class EditorView : UserControl
                 break;
             case Key.End:
                 SeekTo(_vm.OutPoint, exact: true);
+                break;
+            case Key.F when !ctrl:
+                ToggleFullscreen();
+                break;
+            case Key.Escape:
+                if (_fullscreen) ExitFullscreen();
+                else RequestBack();
                 break;
             default:
                 return;

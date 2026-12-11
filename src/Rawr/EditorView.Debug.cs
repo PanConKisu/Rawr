@@ -160,6 +160,13 @@ public partial class EditorView
             Log.Info($"DEBUG playhead at {_vm.Position:0.00} (selection {_vm.InPoint:0.00}-{_vm.OutPoint:0.00})");
             if (args.Contains("--debug-play")) TogglePlay();
 
+            Log.Info($"DEBUG unsaved changes: {HasUnsavedChanges}");
+            if (args.Contains("--debug-fullscreen"))
+            {
+                EnterFullscreen();
+                await Task.Delay(800);
+            }
+
             if (Get("--debug-screenshot") is { } shot)
             {
                 await Task.Delay(500);

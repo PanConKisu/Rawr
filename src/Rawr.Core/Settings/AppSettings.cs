@@ -52,6 +52,10 @@ public sealed class AppSettings
 
     public bool ShowDiscordPresence { get; set; } = true;
 
+    public double EditorVolume { get; set; } = 100;
+
+    public int FullscreenHintsShown { get; set; }
+
     public string? LastVersion { get; set; }
 
     public List<string> Favorites { get; set; } = [];

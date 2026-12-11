@@ -20,7 +20,7 @@
     </UserControl.Resources>
 
     <Grid>
-        <Grid Margin="18,12,18,14">
+        <Grid x:Name="LayoutRoot" Margin="18,12,18,14">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*" MinHeight="180"/>
@@ -78,7 +78,29 @@
                 </StackPanel>
             </Grid>
 
-            <Border Grid.Row="1" Background="Black" CornerRadius="12"
+            <Grid x:Name="VideoArea" Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Border x:Name="VolumePanel" Grid.Column="1" Width="46" Margin="10,0,0,0" Padding="0,12,0,10" CornerRadius="12"
+                    Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1"
+                    ToolTip="{l:T editor.volume.tip}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock x:Name="VolumeText" HorizontalAlignment="Center" FontSize="11" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextMutedBrush}" Typography.NumeralAlignment="Tabular"/>
+                    <Slider x:Name="VolumeSlider" Grid.Row="1" Orientation="Vertical" Minimum="0" Maximum="100" SmallChange="5" LargeChange="10"
+                            HorizontalAlignment="Center" Margin="0,10" ValueChanged="OnVolumeChanged" Focusable="False"/>
+                    <Button x:Name="MuteButton" Grid.Row="2" Style="{StaticResource IconButton}" Click="OnMuteClick"
+                            HorizontalAlignment="Center" Focusable="False"/>
+                </Grid>
+            </Border>
+            <Border x:Name="VideoFrame" Background="Black" CornerRadius="12"
                     BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1">
                 <Grid>
                     <c:MpvHost x:Name="VideoHost" Visibility="Hidden"/>
@@ -109,6 +131,7 @@
                                Visibility="{Binding PlayerError, Converter={StaticResource NotEmptyToVis}}"/>
                 </Grid>
             </Border>
+            </Grid>
 
             <Grid Grid.Row="2" Margin="0,12,0,10">
                 <Grid.ColumnDefinitions>
@@ -358,17 +381,17 @@
                 </WrapPanel>
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom">
-                    <Button Click="OnOverwriteClick" IsEnabled="{Binding CanExport}" Padding="16,10" ToolTip="{l:T editor.overwrite.tip}">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE72C;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center"/>
-                            <TextBlock Text="{l:T editor.overwrite}" Margin="8,0,0,0" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
-                    <Button Style="{StaticResource AccentButton}" Click="OnSaveCopyClick" IsEnabled="{Binding CanExport}"
-                            Margin="10,0,0,0" Padding="18,10" ToolTip="{l:T editor.saveCopy.tip}">
+                    <Button Click="OnSaveCopyClick" IsEnabled="{Binding CanExport}" Padding="16,10" ToolTip="{l:T editor.saveCopy.tip}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE74E;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center"/>
                             <TextBlock Text="{l:T editor.saveCopy}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource AccentButton}" Click="OnOverwriteClick" IsEnabled="{Binding CanExport}"
+                            Margin="10,0,0,0" Padding="18,10" ToolTip="{l:T editor.overwrite.tip}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE72C;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center"/>
+                            <TextBlock Text="{l:T editor.overwrite}" Margin="8,0,0,0" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
                 </StackPanel>

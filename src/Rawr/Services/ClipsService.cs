@@ -70,6 +70,8 @@ public sealed class ClipsService
             .ToList();
         WatchLinked(linked);
         var clips = await Task.Run(() => ClipLibrary.Scan(folder)
+            .Concat(ClipLibrary.Scan(ClipFolders.Clips(folder), recursive: true))
+            .Concat(ClipLibrary.Scan(ClipFolders.Edits(folder), recursive: true))
             .Concat(linked.SelectMany(f => ClipLibrary.Scan(f, recursive: true)))
             .DistinctBy(c => c.FilePath.ToLowerInvariant())
             .OrderByDescending(c => c.Created)
@@ -295,7 +297,7 @@ public sealed class ClipsService
         _watcher = null;
         if (!Directory.Exists(folder)) return;
 
-        _watcher = new FileSystemWatcher(folder) { IncludeSubdirectories = false, EnableRaisingEvents = true };
+        _watcher = new FileSystemWatcher(folder) { IncludeSubdirectories = true, EnableRaisingEvents = true };
         FileSystemEventHandler changed = (_, _) => Application.Current.Dispatcher.InvokeAsync(ScheduleRefresh);
         _watcher.Created += changed;
         _watcher.Deleted += changed;

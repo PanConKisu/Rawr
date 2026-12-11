@@ -22,6 +22,7 @@ public partial class App : Application
     private HotkeyManager? _timelapseHotkeys;
     private HotkeyManager? _longHotkeys;
     private HoldWatcher? _hold;
+    private HoldWatcher? _timelapseHold;
     private TrayIcon? _tray;
     private GameDetector? _games;
     private ShellWindow? _shell;
@@ -157,6 +158,7 @@ public partial class App : Application
             Autostart.RemoveLegacy(Settings.StartWithWindows);
             Autostart.Apply(Settings.StartWithWindows);
         }
+        OrganizeClips();
         if (settingsPath is not null)
         {
             ClipLibrary.ThumbnailDirectory = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(settingsPath))!, "thumbs");
@@ -370,7 +372,23 @@ public partial class App : Application
 
     public void ToggleTimelapse()
     {
-        if (Recorder is not null) _ = Recorder.ToggleTimelapseAsync();
+        if (Recorder is null) return;
+        Log.Info(Recorder.IsTimelapseActive ? "Timelapse stop requested" : "Timelapse start requested");
+        _ = Recorder.ToggleTimelapseAsync();
+    }
+
+    private void OnTimelapseHotkey()
+    {
+        if (Recorder is null) return;
+        var hold = Settings.Recorder.TimelapseHoldSeconds;
+        if (Recorder.IsTimelapseActive || hold <= 0 || _timelapseHold is null
+            || !HotkeyGesture.TryParse(Settings.Recorder.TimelapseHotkey, out var gesture))
+        {
+            ToggleTimelapse();
+            return;
+        }
+
+        _timelapseHold.Watch(gesture.Key, TimeSpan.FromSeconds(Math.Min(hold, 10)), () => { }, ToggleTimelapse);
     }
 
     public void OpenClipsFolder()
@@ -568,7 +586,8 @@ public partial class App : Application
             RefreshStatus();
         };
         _timelapseHotkeys = new HotkeyManager();
-        _timelapseHotkeys.Pressed += ToggleTimelapse;
+        _timelapseHotkeys.Pressed += OnTimelapseHotkey;
+        _timelapseHold = new HoldWatcher(Dispatcher);
         Recorder.TimelapseStarted += () =>
         {
             if (Overlay.Enabled) Overlay.ShowTimelapseStarted(TimelapseHotkeyText);
@@ -577,7 +596,9 @@ public partial class App : Application
         };
         Recorder.TimelapseSaved += (path, real, result) =>
         {
-            ClipSourceStore.Write(path, CurrentClipSource());
+            var source = CurrentClipSource();
+            path = FileClip(path, source);
+            ClipSourceStore.Write(path, source);
             if (Overlay.Enabled) Overlay.ShowTimelapseSaved(real, result);
             _tray?.Notify(Loc.T("timelapse.saved.title"),
                 Loc.F("timelapse.saved.body", Path.GetFileName(path), Utils.TimeFormat.Spoken(real), Utils.TimeFormat.Spoken(result)),
@@ -805,8 +826,24 @@ public partial class App : Application
         if (settings.OpenEditorAfterSave) ShowEditor(path);
     }
 
-    private static string NameClip(string path, ClipSource source, DateTime? time = null)
+    private void OrganizeClips()
     {
+        var moved = ClipFolders.Organize(Settings.Recorder.ResolvedClipsFolder, ["edited", "editado"]);
+        if (moved.Count == 0) return;
+        for (var i = 0; i < Settings.Favorites.Count; i++)
+        {
+            if (moved.TryGetValue(Settings.Favorites[i], out var to)) Settings.Favorites[i] = to;
+        }
+
+        Settings.Save();
+    }
+
+    private string FileClip(string path, ClipSource source) =>
+        File.Exists(path) ? ClipFolders.MoveInto(path, ClipFolders.ForSource(Settings.Recorder.ResolvedClipsFolder, source)) : path;
+
+    private string NameClip(string path, ClipSource source, DateTime? time = null)
+    {
+        path = FileClip(path, source);
         var folder = Path.GetDirectoryName(path);
         if (folder is null || !File.Exists(path)) return path;
         var stem = ClipNames.Stem(source.Kind == ClipSourceKind.Screen ? "Desktop" : source.Name, time ?? DateTime.Now);

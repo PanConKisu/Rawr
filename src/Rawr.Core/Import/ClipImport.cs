@@ -282,7 +282,6 @@ public static class ClipImporter
 
     public static ImportResult Move(IReadOnlyList<ImportedClip> clips, string targetFolder, bool removeLeftovers, IProgress<double>? progress, CancellationToken ct)
     {
-        Directory.CreateDirectory(targetFolder);
         var moved = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var failed = 0;
         long bytes = 0;
@@ -295,7 +294,9 @@ public static class ClipImporter
             {
                 var extension = Path.GetExtension(clip.Path);
                 var stem = clip.Title is { } title && ClipNames.IsValidName(title) ? title : ClipNames.Stem(clip.Game ?? "Desktop", clip.Created);
-                var target = ClipNames.Unique(targetFolder, stem, extension);
+                var folder = ClipFolders.ForSource(targetFolder, SourceOf(clip));
+                Directory.CreateDirectory(folder);
+                var target = ClipNames.Unique(folder, stem, extension);
                 var size = new FileInfo(clip.Path).Length;
                 File.Move(clip.Path, target);
                 File.SetCreationTime(target, clip.Created);

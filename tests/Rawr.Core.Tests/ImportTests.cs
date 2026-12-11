@@ -140,8 +140,8 @@ public class ImportTests
             var result = ClipImporter.Move(clips, target, removeLeftovers: true, null, CancellationToken.None);
 
             Assert.Equal(2, result.Imported);
-            var first = Path.Combine(target, "best play.mp4");
-            var second = Path.Combine(target, "rawr-Roblox-202611302129.mp4");
+            var first = Path.Combine(target, "Clips", "Roblox", "best play.mp4");
+            var second = Path.Combine(target, "Clips", "Roblox", "rawr-Roblox-202611302129.mp4");
             Assert.True(File.Exists(first));
             Assert.True(File.Exists(second));
             Assert.Equal(created, File.GetCreationTime(first));

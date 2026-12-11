@@ -277,6 +277,21 @@ public sealed class SettingsViewModel : ObservableObject
 
     public string LongHoldText => string.Create(Loc.Instance.Culture, $"{Recorder.LongRecordingHoldSeconds:0.#} s");
 
+    public double TimelapseHoldSeconds
+    {
+        get => Recorder.TimelapseHoldSeconds;
+        set
+        {
+            Recorder.TimelapseHoldSeconds = Math.Clamp(Math.Round(value * 2) / 2, 0, 5);
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(TimelapseHoldText));
+        }
+    }
+
+    public string TimelapseHoldText => Recorder.TimelapseHoldSeconds <= 0
+        ? Loc.T("settings.timelapseHold.tap")
+        : string.Create(Loc.Instance.Culture, $"{Recorder.TimelapseHoldSeconds:0.#} s");
+
     public IReadOnlyList<int> TimelapseSpeeds { get; } = Core.Clips.TimelapseFile.Speeds;
 
     public int TimelapseSpeed
@@ -662,6 +677,7 @@ public sealed class SettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(TimelapseHotkeyDisplay));
         OnPropertyChanged(nameof(LongHotkeyDisplay));
         OnPropertyChanged(nameof(LongHoldText));
+        OnPropertyChanged(nameof(TimelapseHoldText));
         foreach (var slot in SoundSlots) slot.RefreshNames();
         foreach (var length in ClipLengths) length.Refresh();
         OnPropertyChanged(nameof(ClipLengthRange));

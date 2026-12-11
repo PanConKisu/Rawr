@@ -63,6 +63,8 @@ public sealed class RecorderSettings
 
     public string TimelapseHotkey { get; set; } = "F9";
 
+    public double TimelapseHoldSeconds { get; set; } = 1;
+
     public int TimelapseSpeed { get; set; } = 30;
 
     public int SecondsBefore { get; set; } = 60;

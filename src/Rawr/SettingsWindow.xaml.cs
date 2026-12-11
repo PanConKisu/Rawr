@@ -264,7 +264,9 @@ public partial class SettingsWindow : Window
     private void OnBrowseFolderClick(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFolderDialog { Title = Loc.T("settings.dialog.folder"), InitialDirectory = _vm.ClipsFolder };
-        if (dialog.ShowDialog(this) == true) _vm.ClipsFolder = dialog.FolderName;
+        if (dialog.ShowDialog(this) != true) return;
+        var chosen = dialog.FolderName.TrimEnd('\\');
+        _vm.ClipsFolder = string.Equals(Path.GetFileName(chosen), "Rawr", StringComparison.OrdinalIgnoreCase) ? chosen : Path.Combine(chosen, "Rawr");
     }
 
     private static SoundService Sounds => App.Instance.Sounds ?? (_fallbackSounds ??= new SoundService());

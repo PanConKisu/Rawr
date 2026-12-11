@@ -33,10 +33,10 @@
                         <ColumnDefinition Width="44"/>
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="&#xE7C8;" Style="{StaticResource ItemIcon}"/>
+                    <TextBlock Text="&#xE8F2;" Style="{StaticResource ItemIcon}"/>
                     <StackPanel Grid.Column="1">
-                        <TextBlock Text="{l:T whatsnew.long.title}" Style="{StaticResource ItemTitle}"/>
-                        <TextBlock Text="{l:T whatsnew.long.body}" Style="{StaticResource ItemBody}"/>
+                        <TextBlock Text="{l:T whatsnew.discord.title}" Style="{StaticResource ItemTitle}"/>
+                        <TextBlock Text="{l:T whatsnew.discord.body}" Style="{StaticResource ItemBody}"/>
                     </StackPanel>
                 </Grid>
             </Border>
@@ -47,10 +47,10 @@
                         <ColumnDefinition Width="44"/>
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="&#xE8B5;" Style="{StaticResource ItemIcon}"/>
+                    <TextBlock Text="&#xE8B7;" Style="{StaticResource ItemIcon}"/>
                     <StackPanel Grid.Column="1">
-                        <TextBlock Text="{l:T whatsnew.import.title}" Style="{StaticResource ItemTitle}"/>
-                        <TextBlock Text="{l:T whatsnew.import.body}" Style="{StaticResource ItemBody}"/>
+                        <TextBlock Text="{l:T whatsnew.folders.title}" Style="{StaticResource ItemTitle}"/>
+                        <TextBlock Text="{l:T whatsnew.folders.body}" Style="{StaticResource ItemBody}"/>
                     </StackPanel>
                 </Grid>
             </Border>
@@ -61,10 +61,38 @@
                         <ColumnDefinition Width="44"/>
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="&#xE8D6;" Style="{StaticResource ItemIcon}"/>
+                    <TextBlock Text="&#xE740;" Style="{StaticResource ItemIcon}"/>
                     <StackPanel Grid.Column="1">
-                        <TextBlock Text="{l:T whatsnew.sound.title}" Style="{StaticResource ItemTitle}"/>
-                        <TextBlock Text="{l:T whatsnew.sound.body}" Style="{StaticResource ItemBody}"/>
+                        <TextBlock Text="{l:T whatsnew.fullscreen.title}" Style="{StaticResource ItemTitle}"/>
+                        <TextBlock Text="{l:T whatsnew.fullscreen.body}" Style="{StaticResource ItemBody}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Border Style="{StaticResource SettingTile}" Padding="20,18">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="44"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="&#xE995;" Style="{StaticResource ItemIcon}"/>
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Text="{l:T whatsnew.volume.title}" Style="{StaticResource ItemTitle}"/>
+                        <TextBlock Text="{l:T whatsnew.volume.body}" Style="{StaticResource ItemBody}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Border Style="{StaticResource SettingTile}" Padding="20,18">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="44"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="&#xE74E;" Style="{StaticResource ItemIcon}"/>
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Text="{l:T whatsnew.save.title}" Style="{StaticResource ItemTitle}"/>
+                        <TextBlock Text="{l:T whatsnew.save.body}" Style="{StaticResource ItemBody}"/>
                     </StackPanel>
                 </Grid>
             </Border>
@@ -77,50 +105,8 @@
                     </Grid.ColumnDefinitions>
                     <TextBlock Text="&#xE916;" Style="{StaticResource ItemIcon}"/>
                     <StackPanel Grid.Column="1">
-                        <TextBlock Text="{l:T whatsnew.length.title}" Style="{StaticResource ItemTitle}"/>
-                        <TextBlock Text="{l:T whatsnew.length.body}" Style="{StaticResource ItemBody}"/>
-                    </StackPanel>
-                </Grid>
-            </Border>
-
-            <Border Style="{StaticResource SettingTile}" Padding="20,18">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="44"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="&#xE765;" Style="{StaticResource ItemIcon}"/>
-                    <StackPanel Grid.Column="1">
-                        <TextBlock Text="{l:T whatsnew.hotkey.title}" Style="{StaticResource ItemTitle}"/>
-                        <TextBlock Text="{l:T whatsnew.hotkey.body}" Style="{StaticResource ItemBody}"/>
-                    </StackPanel>
-                </Grid>
-            </Border>
-
-            <Border Style="{StaticResource SettingTile}" Padding="20,18">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="44"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="&#xE721;" Style="{StaticResource ItemIcon}"/>
-                    <StackPanel Grid.Column="1">
-                        <TextBlock Text="{l:T whatsnew.settings.title}" Style="{StaticResource ItemTitle}"/>
-                        <TextBlock Text="{l:T whatsnew.settings.body}" Style="{StaticResource ItemBody}"/>
-                    </StackPanel>
-                </Grid>
-            </Border>
-
-            <Border Style="{StaticResource SettingTile}" Padding="20,18">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="44"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="&#xE945;" Style="{StaticResource ItemIcon}"/>
-                    <StackPanel Grid.Column="1">
-                        <TextBlock Text="{l:T whatsnew.quality.title}" Style="{StaticResource ItemTitle}"/>
-                        <TextBlock Text="{l:T whatsnew.quality.body}" Style="{StaticResource ItemBody}"/>
+                        <TextBlock Text="{l:T whatsnew.timelapse.title}" Style="{StaticResource ItemTitle}"/>
+                        <TextBlock Text="{l:T whatsnew.timelapse.body}" Style="{StaticResource ItemBody}"/>
                     </StackPanel>
                 </Grid>
             </Border>

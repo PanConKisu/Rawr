@@ -13,10 +13,10 @@ public static class OutputPaths
         return KeptExtensions.Contains(ext) ? ext.ToLowerInvariant() : ".mp4";
     }
 
-    public static string NewCopyPath(string sourcePath, string? suffix = null)
+    public static string NewCopyPath(string sourcePath, string? suffix = null, string? folder = null)
     {
         suffix ??= Localization.Loc.T("file.editedSuffix");
-        var dir = Path.GetDirectoryName(Path.GetFullPath(sourcePath))!;
+        var dir = folder ?? Path.GetDirectoryName(Path.GetFullPath(sourcePath))!;
         var name = Path.GetFileNameWithoutExtension(sourcePath);
         var ext = OutputExtension(sourcePath);
 
