@@ -1,0 +1,6 @@
+Generated/
+*.xcodeproj/
+build/
+.build/
+.swiftpm/
+DerivedData/

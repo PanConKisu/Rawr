@@ -1,0 +1,76 @@
+name: Mac
+
+on:
+  push:
+    paths: ['src/Rawr.Mac/**', 'src/Rawr.iOS/Core/**', '.github/workflows/mac.yml']
+  pull_request:
+    paths: ['src/Rawr.Mac/**', 'src/Rawr.iOS/Core/**', '.github/workflows/mac.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: src/Rawr.Mac
+
+jobs:
+  mac:
+    name: App
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate the project
+        run: brew install xcodegen && xcodegen
+      - name: Build the app
+        run: |
+          set -o pipefail
+          xcodebuild build -project RawrMac.xcodeproj -scheme Rawr -configuration Release \
+            -destination 'generic/platform=macOS' -derivedDataPath build -IDEBuildingContinueBuildingAfterErrors=YES | xcbeautify --renderer github-actions
+      - name: Package
+        run: |
+          app=build/Build/Products/Release/Rawr.app
+          codesign --verify --deep --strict "$app"
+          lipo -archs "$app/Contents/MacOS/Rawr"
+          ditto -c -k --keepParent "$app" build/Rawr-Mac.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Rawr-Mac
+          path: src/Rawr.Mac/build/Rawr-Mac.zip
+          if-no-files-found: error
+      - name: Allow the app to record this machine
+        if: "!cancelled()"
+        # Nobody is here to answer the permission questions.
+        run: |
+          allow() {
+            sudo sqlite3 "$1/Library/Application Support/com.apple.TCC/TCC.db" \
+              "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier, flags) VALUES ('$2', 'net.gamesgg.rawr.mac', 0, 2, 4, 1, 'UNUSED', 0)"
+          }
+          allow "" kTCCServiceScreenCapture
+          allow "$HOME" kTCCServiceMicrophone
+      - name: Record, clip and trim
+        if: "!cancelled()"
+        # Something to hear in the clip of the real screen.
+        run: |
+          set -o pipefail
+          (while sleep 1; do afplay /System/Library/Sounds/Submarine.aiff; done) &
+          trap "kill $!" EXIT
+          xcodebuild test -project RawrMac.xcodeproj -scheme Rawr -destination 'platform=macOS' \
+            -derivedDataPath build -resultBundlePath build/Test.xcresult | xcbeautify --renderer github-actions
+      - name: Extract screenshots
+        if: "!cancelled()"
+        run: |
+          xcrun xcresulttool export attachments --path build/Test.xcresult --output-path build/results/screenshots
+          cp -R /tmp/rawr-tests build/results/ || true
+      - uses: actions/upload-artifact@v4
+        if: "!cancelled()"
+        with:
+          name: mac-test-results
+          path: src/Rawr.Mac/build/results

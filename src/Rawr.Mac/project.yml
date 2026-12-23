@@ -1,0 +1,64 @@
+# Xcode project, generated with XcodeGen: https://github.com/yonaskolb/XcodeGen
+name: RawrMac
+options:
+  bundleIdPrefix: net.gamesgg
+  deploymentTarget:
+    macOS: "15.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Manual
+    # Signed for this Mac only. There is no Apple developer account behind the app.
+    CODE_SIGN_IDENTITY: "-"
+
+packages:
+  # The recorder is shared with Rawr for iPhone.
+  RawrCore:
+    path: ../Rawr.iOS/Core
+
+targets:
+  Rawr:
+    type: application
+    platform: macOS
+    sources:
+      - App
+      - path: ../Rawr.iOS/Shared/Theme.swift
+      - path: ../Rawr.iOS/Shared/ClipLength.swift
+    dependencies:
+      - package: RawrCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: net.gamesgg.rawr.mac
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: Generated/Info.plist
+      properties:
+        CFBundleDisplayName: Rawr
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.video
+        NSMicrophoneUsageDescription: Rawr adds your voice to your clips.
+
+  RawrUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources: [UITests]
+    dependencies:
+      - target: Rawr
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: net.gamesgg.rawr.mac.UITests
+        GENERATE_INFOPLIST_FILE: true
+
+schemes:
+  Rawr:
+    build:
+      targets:
+        Rawr: all
+        RawrUITests: [test]
+    test:
+      targets: [RawrUITests]

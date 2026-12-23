@@ -1,0 +1,125 @@
+# Xcode project, generated with XcodeGen: https://github.com/yonaskolb/XcodeGen
+name: Rawr
+options:
+  bundleIdPrefix: net.gamesgg
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+    CODE_SIGN_STYLE: Automatic
+    # Change this if the identifier is already taken by another Apple account. Everything else follows from it.
+    RAWR_BUNDLE_ID: net.gamesgg.rawr
+    RAWR_APP_GROUP: group.$(RAWR_BUNDLE_ID)
+
+packages:
+  RawrCore:
+    path: Core
+
+targets:
+  Rawr:
+    type: application
+    platform: iOS
+    sources: [App, Shared]
+    dependencies:
+      - package: RawrCore
+      - target: RawrBroadcast
+      - target: RawrWidgets
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(RAWR_BUNDLE_ID)
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: Generated/App-Info.plist
+      properties:
+        CFBundleDisplayName: Rawr
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        RawrAppGroup: $(RAWR_APP_GROUP)
+        NSSupportsLiveActivities: true
+        NSPhotoLibraryAddUsageDescription: Rawr adds your clips to Photos.
+        # Shows the clips in the Files app.
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        ITSAppUsesNonExemptEncryption: false
+    entitlements:
+      path: Generated/App.entitlements
+      properties: &group
+        com.apple.security.application-groups: [$(RAWR_APP_GROUP)]
+
+  RawrBroadcast:
+    type: app-extension
+    platform: iOS
+    sources: [Broadcast]
+    dependencies:
+      - package: RawrCore
+      - sdk: ReplayKit.framework
+    settings:
+      base:
+        # The app looks for the recorder under this name, so keep the suffix.
+        PRODUCT_BUNDLE_IDENTIFIER: $(RAWR_BUNDLE_ID).Broadcast
+    info:
+      path: Generated/Broadcast-Info.plist
+      properties:
+        CFBundleDisplayName: Rawr
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        RawrAppGroup: $(RAWR_APP_GROUP)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.broadcast-services-upload
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SampleHandler
+          RPBroadcastProcessMode: RPBroadcastProcessModeSampleBuffer
+    entitlements:
+      path: Generated/Broadcast.entitlements
+      properties: *group
+
+  RawrWidgets:
+    type: app-extension
+    platform: iOS
+    sources: [Widgets, Shared]
+    dependencies:
+      - package: RawrCore
+      - sdk: SwiftUI.framework
+      - sdk: WidgetKit.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(RAWR_BUNDLE_ID).Widgets
+    info:
+      path: Generated/Widgets-Info.plist
+      properties:
+        CFBundleDisplayName: Rawr
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        RawrAppGroup: $(RAWR_APP_GROUP)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Generated/Widgets.entitlements
+      properties: *group
+
+  RawrUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: Rawr
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(RAWR_BUNDLE_ID).UITests
+        GENERATE_INFOPLIST_FILE: true
+
+schemes:
+  Rawr:
+    build:
+      targets:
+        Rawr: all
+        RawrUITests: [test]
+    test:
+      targets: [RawrUITests]
