@@ -219,6 +219,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Online installer failed' }
           Get-Item artifacts/*.exe | ForEach-Object { Write-Host ("{0}: {1:N1} MB" -f $_.Name, ($_.Length / 1MB)) }
 
+      - name: Stream Deck plugin
+        run: ./src/Rawr.StreamDeck/pack.ps1 -Output artifacts -Version '${{ steps.version.outputs.version }}'
+
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -228,7 +231,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $version = '${{ steps.version.outputs.version }}'
           $tag = "v$version"
-          $files = @("artifacts/Rawr-Setup-$version.exe", "artifacts/Rawr-Offline-Setup-$version.exe", "artifacts/Rawr-$version-update.zip", 'artifacts/rawr-release.json', 'artifacts/rawr-vcredist.exe') +
+          $files = @("artifacts/Rawr-Setup-$version.exe", "artifacts/Rawr-Offline-Setup-$version.exe", "artifacts/Rawr-$version-update.zip", 'artifacts/rawr-release.json', 'artifacts/rawr-vcredist.exe', 'artifacts/com.kiisum.rawr.streamDeckPlugin') +
               ('dotnet', 'obs', 'chromium', 'ffmpeg', 'libmpv' | ForEach-Object { "artifacts/rawr-$_.zip" })
           $releaseArgs = @('release', 'create', $tag) + $files + @('--title', "Rawr $version")
           if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {

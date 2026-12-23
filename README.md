@@ -9,6 +9,10 @@ Backend by GamesGG.
 
 Backend infestructure by Kisu.
 
+## Stream Deck
+
+Download `com.kiisum.rawr.streamDeckPlugin` from the [latest release](https://github.com/PanConKisu/Rawr/releases/latest), double-click it, and drag **Rawr > Save clip** onto a key. The key shows what Rawr is recording and saves a clip like the hotkey does. Rawr keeps the plugin up to date after each update.
+
 ## License
 
 [GPL-2.0](LICENSE), like libobs and ObsKit.NET, which the recorder uses.

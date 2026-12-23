@@ -3,6 +3,7 @@
     <Project Path="src/Rawr.Core/Rawr.Core.csproj" />
     <Project Path="src/Rawr.Recorder/Rawr.Recorder.csproj" />
     <Project Path="src/Rawr/Rawr.csproj" />
+    <Project Path="src/Rawr.StreamDeck/Rawr.StreamDeck.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Rawr.Core.Tests/Rawr.Core.Tests.csproj" />

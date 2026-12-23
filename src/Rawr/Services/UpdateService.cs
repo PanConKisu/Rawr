@@ -6,6 +6,7 @@ using System.Net.Http;
 using System.Reflection;
 using System.Text.Json;
 using Rawr.Core.Diagnostics;
+using Rawr.Core.Tools;
 
 namespace Rawr.Services;
 
@@ -212,6 +213,59 @@ public sealed class UpdateService
         }
 
         return source;
+    }
+
+    public static string StreamDeckPackageUrl => $"https://github.com/{Repository}/releases/download/v{CurrentVersionText}/{StreamDeckPlugin.PackageName}";
+
+    public static async Task<bool> UpdateStreamDeckPluginAsync(string folder, Version version, string url, CancellationToken ct = default)
+    {
+        if (!StreamDeckPlugin.NeedsUpdate(folder, version)) return false;
+        var work = Path.Combine(Path.GetTempPath(), $"Rawr-streamdeck-{Environment.ProcessId}");
+        try
+        {
+            Directory.CreateDirectory(work);
+            var package = Path.Combine(work, StreamDeckPlugin.PackageName);
+            await DownloadAsync(url, package, null, ct);
+            await Task.Run(() => StreamDeckPlugin.Replace(package, folder, Path.Combine(work, "files"), () => StopStreamDeckPlugin(folder)), ct);
+            Log.Info($"Stream Deck plugin updated to {StreamDeckPlugin.InstalledVersion(folder)}");
+            return true;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            Log.Info($"Stream Deck plugin not updated: {ex.Message}");
+            return false;
+        }
+        finally
+        {
+            try
+            {
+                if (Directory.Exists(work)) Directory.Delete(work, recursive: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Log.Info($"Could not remove {work}: {ex.Message}");
+            }
+        }
+    }
+
+    private static void StopStreamDeckPlugin(string folder)
+    {
+        foreach (var process in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(StreamDeckPlugin.Executable)))
+        {
+            using (process)
+            {
+                try
+                {
+                    if (process.MainModule?.FileName.StartsWith(folder, StringComparison.OrdinalIgnoreCase) != true) continue;
+                    process.Kill();
+                    process.WaitForExit(3000);
+                }
+                catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
+                {
+                    Log.Info($"Could not restart the Stream Deck plugin: {ex.Message}");
+                }
+            }
+        }
     }
 
     private static async Task DownloadAsync(string url, string path, IProgress<double>? progress, CancellationToken ct)

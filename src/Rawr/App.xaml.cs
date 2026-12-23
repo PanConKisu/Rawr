@@ -29,6 +29,7 @@ public partial class App : Application
     private ShellWindow? _shell;
     private SettingsWindow? _settingsWindow;
     private DetectedGame? _detectedGame;
+    private StreamDeckKey? _streamDeck;
     private DateTimeOffset _gameSince;
     private (string ExePath, string Name)? _gameName;
     private Core.Discord.DiscordPresence? _discord;
@@ -195,6 +196,8 @@ public partial class App : Application
             Reporter.BeginSession();
         }
 
+        if (!debugRun) _streamDeck = new StreamDeckKey();
+        else if (Arg(args, "--debug-streamdeck-key") is { } keyFolder) _streamDeck = new StreamDeckKey(keyFolder);
         Clips = new ClipsService(Settings);
         Scene = new SceneService(Dispatcher, Path.GetDirectoryName(Path.GetFullPath(Settings.FilePath ?? AppSettings.DefaultPath))!);
         Overlay.Enabled = Settings.ShowOverlay;
@@ -251,6 +254,7 @@ public partial class App : Application
         if (_singleInstance is not null) Reporter?.EndSession();
         _games?.Dispose();
         _discord?.Dispose();
+        _streamDeck?.Clear();
         _tray?.Dispose();
         _hotkeys?.Dispose();
         _timelapseHotkeys?.Dispose();
@@ -706,22 +710,29 @@ public partial class App : Application
 
         if (Environment.GetCommandLineArgs().Contains("--updated") || (!debugRun && previous is not null && previous != UpdateService.CurrentVersionText))
         {
+            _justUpdated = true;
             _tray?.Notify(Loc.T("update.done.title"), Loc.F("update.done.body", UpdateService.CurrentVersionText));
         }
     }
 
     private DispatcherTimer? _updateTimer;
     private bool _installingUpdate;
+    private bool _justUpdated;
 
     private void StartUpdateChecks()
     {
         if (!UpdateService.IsConfigured) return;
+        var debugRun = Environment.GetCommandLineArgs().Any(a => a.StartsWith("--debug-", StringComparison.Ordinal));
         Updates.AvailableChanged += OnUpdateAvailable;
         _updateTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(45) };
         _updateTimer.Tick += async (_, _) =>
         {
             _updateTimer.Interval = TimeSpan.FromHours(6);
             if (Settings.CheckForUpdates) await Updates.CheckAsync();
+            if (!debugRun && (Settings.CheckForUpdates || _justUpdated))
+            {
+                await UpdateService.UpdateStreamDeckPluginAsync(StreamDeckPlugin.DefaultFolder, UpdateService.CurrentVersion, UpdateService.StreamDeckPackageUrl);
+            }
         };
         _updateTimer.Start();
     }
@@ -949,8 +960,28 @@ public partial class App : Application
 
         UpdateAppIcon();
         UpdateDiscordPresence();
+        UpdateStreamDeckKey();
 
         RecorderStatusChanged?.Invoke();
+    }
+
+    private void UpdateStreamDeckKey()
+    {
+        if (_streamDeck is null || Recorder is null) return;
+        var theme = $"{Settings.Theme}-{Settings.Accent}";
+        System.Windows.Media.ImageSource? Logo() => TryFindResource("AppLogo") as System.Windows.Media.ImageSource;
+        if (_detectedGame is { } game)
+        {
+            _streamDeck.Update(Recorder.State, KeySource.Game, game.ExePath, theme, () => game.Icon ?? OpenWindows.IconOf(game.ExePath), Logo);
+        }
+        else if (Settings.Recorder is { UsesWindow: true, WindowExecutable: { } window })
+        {
+            _streamDeck.Update(Recorder.State, KeySource.Window, window, theme, () => OpenWindows.IconOf(window), Logo);
+        }
+        else
+        {
+            _streamDeck.Update(Recorder.State, KeySource.Screen, null, theme, () => null, Logo);
+        }
     }
 
     public bool DiscordPresenceAvailable => _discord?.IsConfigured == true;
@@ -1044,8 +1075,17 @@ public partial class App : Application
         UpdateAppIcon();
     }
 
+    public const string SaveClipArgument = "--save-clip";
+
     private void HandleArguments(string[] args)
     {
+        if (args.Contains(SaveClipArgument))
+        {
+            Log.Info($"Save clip requested from outside Rawr (recorder {Recorder?.State.ToString() ?? "not started"})");
+            SaveClipNow();
+            return;
+        }
+
         var file = FileArgument(args);
         if (file is not null) ShowEditor(file);
         else if (!args.Contains("--tray")) ShowShell(ShellPage.Home);

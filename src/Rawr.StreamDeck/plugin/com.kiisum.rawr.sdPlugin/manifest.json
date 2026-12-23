@@ -1,0 +1,41 @@
+{
+  "UUID": "com.kiisum.rawr",
+  "Name": "Rawr",
+  "Version": "0.9.29.0",
+  "Author": "Kiisum!",
+  "Description": "Save clips with Rawr from your Stream Deck.",
+  "URL": "https://github.com/PanConKisu/Rawr",
+  "Icon": "imgs/plugin/icon",
+  "Category": "Rawr",
+  "CategoryIcon": "imgs/plugin/category",
+  "CodePath": "Rawr.StreamDeck.exe",
+  "CodePathWin": "Rawr.StreamDeck.exe",
+  "SDKVersion": 2,
+  "Software": {
+    "MinimumVersion": "6.4"
+  },
+  "OS": [
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    }
+  ],
+  "Actions": [
+    {
+      "UUID": "com.kiisum.rawr.saveclip",
+      "Name": "Save clip",
+      "Tooltip": "Saves the last seconds Rawr recorded, like pressing Rawr's clip hotkey.",
+      "Icon": "imgs/actions/saveclip/icon",
+      "Controllers": ["Keypad"],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/saveclip/key",
+          "Title": "Clip",
+          "TitleAlignment": "bottom",
+          "ShowTitle": true
+        }
+      ]
+    }
+  ]
+}
