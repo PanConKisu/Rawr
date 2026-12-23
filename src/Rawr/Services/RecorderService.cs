@@ -478,6 +478,9 @@ public sealed partial class RecorderService : IDisposable
 
     public Task SetOverlaysAsync(IReadOnlyList<OverlaySpec> overlays) => RunGatedAsync(() => _recorder.SetOverlays(overlays));
 
+    public Task<CapturedFrame?> CaptureFrameAsync() =>
+        RunGatedAsync(() => Task.FromResult(_recorder.CaptureFrame(TimeSpan.FromSeconds(2))));
+
     public Task SetPreviewAsync(PreviewFrameHandler? handler, uint width) => RunGatedAsync(() => _recorder.SetPreview(handler, width));
 
     public Task RefreshBrowserAsync(string layerId) => RunGatedAsync(() => _recorder.RefreshBrowser(layerId));

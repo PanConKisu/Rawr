@@ -52,6 +52,8 @@ public sealed record OverlaySpec(string Id, OverlayKind Kind)
 
 public delegate void PreviewFrameHandler(ReadOnlySpan<byte> bgra, int width, int height, int stride);
 
+public sealed record CapturedFrame(byte[] Pixels, int Width, int Height);
+
 public sealed partial class ReplayRecorder
 {
     private static readonly ObsBoundsType Stretch = (ObsBoundsType)1;
@@ -118,6 +120,50 @@ public sealed partial class ReplayRecorder
         catch (Exception ex)
         {
             Log.Warn($"Scene preview unavailable: {ex.Message}");
+        }
+    }
+
+    public CapturedFrame? CaptureFrame(TimeSpan timeout)
+    {
+        if (_scene is null || Options is not { } options) return null;
+        var width = (int)(options.BaseWidth & ~1u);
+        var height = (int)(options.BaseHeight & ~1u);
+        CapturedFrame? captured = null;
+        using var arrived = new ManualResetEventSlim();
+
+        void OnFrame(in ObsKit.NET.Video.RawVideoFrame frame)
+        {
+            if (arrived.IsSet) return;
+            var plane = frame.GetPackedPlane();
+            var stride = (int)frame.GetLinesize(0);
+            var rowBytes = (int)frame.Width * 4;
+            var pixels = new byte[rowBytes * (int)frame.Height];
+            for (var row = 0; row < (int)frame.Height; row++) plane.Slice(row * stride, rowBytes).CopyTo(pixels.AsSpan(row * rowBytes));
+            captured = new CapturedFrame(pixels, (int)frame.Width, (int)frame.Height);
+            arrived.Set();
+        }
+
+        IDisposable? subscription = null;
+        try
+        {
+            subscription = Obs.SubscribeRawVideo(VideoFormat.BGRA, (uint)width, (uint)height, OnFrame, 1);
+            return arrived.Wait(timeout) ? captured : null;
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Could not capture a frame from the recording: {ex.Message}");
+            return null;
+        }
+        finally
+        {
+            try
+            {
+                subscription?.Dispose();
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Error while stopping the frame capture", ex);
+            }
         }
     }
 

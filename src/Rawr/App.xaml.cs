@@ -8,6 +8,7 @@ using Rawr.Core.Localization;
 using Rawr.Core.Settings;
 using Rawr.Core.Streak;
 using Rawr.Core.Tools;
+using Rawr.Recorder;
 using Rawr.Services;
 using Rawr.Utils;
 using Rawr.Themes;
@@ -428,7 +429,7 @@ public partial class App : Application
         var stem = ClipNames.Stem(source.Kind == ClipSourceKind.Screen ? "Desktop" : source.Name, DateTime.Now);
         try
         {
-            var path = await ScreenshotService.CaptureAsync(ClipFolders.Screenshots(settings.ResolvedClipsFolder), stem);
+            var path = await ScreenshotService.CaptureAsync(ClipFolders.Screenshots(settings.ResolvedClipsFolder), stem, await SceneFrameAsync());
             Log.Info($"Screenshot saved to {path}");
             ClipSourceStore.Write(path, source);
             Clips.ScheduleRefresh();
@@ -440,6 +441,28 @@ public partial class App : Application
         {
             Log.Warn($"Could not take a screenshot: {ex.Message}");
             _tray?.Notify("Rawr", Loc.F("screenshot.failed", ex.Message));
+        }
+    }
+
+    private async Task<CapturedFrame?> SceneFrameAsync()
+    {
+        var document = Scene.Document;
+        if (Recorder is not { State: RecorderState.Recording } recorder || !document.Enabled || !document.Layers.Any(l => l.Visible)) return null;
+        try
+        {
+            var capture = recorder.CaptureFrameAsync();
+            if (await Task.WhenAny(capture, Task.Delay(3000)) != capture)
+            {
+                Log.Warn("The recording did not answer in time; taking the screenshot from the screen");
+                return null;
+            }
+
+            return await capture;
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Could not take the screenshot from the recording: {ex.Message}");
+            return null;
         }
     }
 

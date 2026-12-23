@@ -5,6 +5,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Rawr.Core.Clips;
 using Rawr.Core.Diagnostics;
+using Rawr.Recorder;
 
 namespace Rawr.Services;
 
@@ -15,9 +16,9 @@ public static class ScreenshotService
     private const uint MonitorDefaultToPrimary = 1;
     private const uint MonitorDefaultToNearest = 2;
 
-    public static async Task<string> CaptureAsync(string folder, string stem)
+    public static async Task<string> CaptureAsync(string folder, string stem, CapturedFrame? frame = null)
     {
-        var bitmap = CaptureActiveMonitor();
+        var bitmap = frame is null ? CaptureActiveMonitor() : FromFrame(frame);
         CopyToClipboard(bitmap);
 
         Directory.CreateDirectory(folder);
@@ -30,6 +31,13 @@ public static class ScreenshotService
             encoder.Save(stream);
         }).ConfigureAwait(true);
         return path;
+    }
+
+    private static BitmapSource FromFrame(CapturedFrame frame)
+    {
+        var bitmap = BitmapSource.Create(frame.Width, frame.Height, 96, 96, PixelFormats.Bgr32, null, frame.Pixels, frame.Width * 4);
+        bitmap.Freeze();
+        return bitmap;
     }
 
     private static BitmapSource CaptureActiveMonitor()
