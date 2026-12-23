@@ -9,6 +9,10 @@ Backend by GamesGG.
 
 Backend infestructure by Kisu.
 
+## Rawr for iPhone
+
+Records the iPhone's screen while you play and saves the last seconds from a **Clip** button in the Dynamic Island. It is a separate app and has to be installed by hand for now: see [src/Rawr.iOS](src/Rawr.iOS/README.md).
+
 ## License
 
 [GPL-2.0](LICENSE), like libobs and ObsKit.NET, which the recorder uses.

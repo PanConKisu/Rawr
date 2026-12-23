@@ -1,0 +1,96 @@
+name: iPhone
+
+on:
+  push:
+    paths: ['src/Rawr.iOS/**', '.github/workflows/ios.yml']
+  pull_request:
+    paths: ['src/Rawr.iOS/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: src/Rawr.iOS
+
+jobs:
+  logic:
+    name: Buffer logic
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test the parts that don't need Apple's frameworks
+        run: |
+          mkdir -p /tmp/logic/Sources/RawrCore /tmp/logic/Tests/RawrCoreTests
+          cp Core/Package.swift /tmp/logic/
+          cp Core/Sources/RawrCore/{Models,RollingBuffer,FragmentedMP4}.swift /tmp/logic/Sources/RawrCore/
+          cp Core/Tests/RawrCoreTests/RollingBufferTests.swift /tmp/logic/Tests/RawrCoreTests/
+          swift test --package-path /tmp/logic
+
+  # One job for everything, because Macs are scarce and every job waits for its own.
+  mac:
+    name: App
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      # Has to match the newest simulators on the machine.
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate the project
+        run: brew install xcodegen && xcodegen
+      - name: Build the app
+        run: |
+          set -o pipefail
+          xcodebuild build -project Rawr.xcodeproj -scheme Rawr -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO | xcbeautify --renderer github-actions
+      - name: Package
+        # There is no Apple account here. The placeholder signature only carries the App Group,
+        # so whoever installs the app can sign it with their own account.
+        run: |
+          app=build/Build/Products/Release-iphoneos/Rawr.app
+          group=$(/usr/libexec/PlistBuddy -c 'Print RawrAppGroup' "$app/Info.plist")
+          sed "s/\$(RAWR_APP_GROUP)/$group/" Generated/App.entitlements > build/signing.entitlements
+          for bundle in "$app"/PlugIns/*.appex "$app"; do
+            codesign --force --sign - --entitlements build/signing.entitlements --generate-entitlement-der "$bundle"
+          done
+          codesign --display --entitlements - "$app"
+          mkdir -p build/ipa/Payload
+          cp -R "$app" build/ipa/Payload/
+          (cd build/ipa && zip -qry ../Rawr.ipa Payload)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Rawr-iPhone
+          path: src/Rawr.iOS/build/Rawr.ipa
+          if-no-files-found: error
+      - name: Pick an iPhone with a Dynamic Island
+        if: "!cancelled()"
+        run: |
+          id=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries | sort_by(.key) | reverse[] | .value[] | select(.name | test("^iPhone 1[67] Pro$"))][0].udid')
+          echo "SIMULATOR=$id" >> "$GITHUB_ENV"
+          xcrun simctl boot "$id"
+          xcrun simctl list devices booted
+      - name: Clip from the Dynamic Island
+        if: "!cancelled()"
+        run: |
+          set -o pipefail
+          xcodebuild test -project Rawr.xcodeproj -scheme Rawr -destination "id=$SIMULATOR" \
+            -derivedDataPath build -resultBundlePath build/Test.xcresult CODE_SIGN_IDENTITY=- | xcbeautify --renderer github-actions
+      - name: Extract screenshots
+        if: "!cancelled()"
+        run: xcrun xcresulttool export attachments --path build/Test.xcresult --output-path build/screenshots
+      - uses: actions/upload-artifact@v4
+        if: "!cancelled()"
+        with:
+          name: screenshots
+          path: src/Rawr.iOS/build/screenshots
+      - name: Test the recorder
+        if: "!cancelled()"
+        # The simulator would take part of the machine from the encoders.
+        run: xcrun simctl shutdown all; swift test --package-path Core
