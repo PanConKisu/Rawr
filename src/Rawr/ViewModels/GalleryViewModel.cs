@@ -189,6 +189,8 @@ public sealed class GalleryViewModel : ObservableObject
 
     public IReadOnlyList<ClipItemViewModel> All => _all;
 
+    public IReadOnlyList<ClipItemViewModel> Visible => _visible;
+
     public void SetClips(IReadOnlyList<ClipItemViewModel> clips)
     {
         _all = clips;

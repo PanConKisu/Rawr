@@ -7,6 +7,7 @@ using Rawr.Core.Localization;
 using Rawr.Core.Settings;
 using Rawr.Services;
 using Rawr.Utils;
+using Rawr.ViewModels;
 using Rawr.Views;
 using Microsoft.Win32;
 
@@ -67,6 +68,8 @@ public partial class ShellWindow : Window
     private EditorView? _editor;
 
     public bool IsEditorOpen => EditorHost.Visibility == Visibility.Visible;
+
+    internal IReadOnlyList<ClipItemViewModel>? GalleryOrder => (PageHost.Content as ClipsView)?.ViewModel.Visible;
 
     public void ShowEditor(string? file)
     {

@@ -21,7 +21,16 @@ public partial class EditorView
 
     private string? NeighbourPath(int direction)
     {
-        var clips = App.Instance.Clips.All;
+        var order = (HostWindow as ShellWindow)?.GalleryOrder?.Where(c => !c.IsImage).ToList();
+        return NeighbourIn(order, direction) ?? (order is not null && Contains(order) ? null : NeighbourIn(App.Instance.Clips.All, direction));
+    }
+
+    private bool Contains(IReadOnlyList<ClipItemViewModel> clips) =>
+        clips.Any(c => string.Equals(c.FilePath, _vm.FilePath, StringComparison.OrdinalIgnoreCase));
+
+    private string? NeighbourIn(IReadOnlyList<ClipItemViewModel>? clips, int direction)
+    {
+        if (clips is null) return null;
         for (var i = 0; i < clips.Count; i++)
         {
             if (!string.Equals(clips[i].FilePath, _vm.FilePath, StringComparison.OrdinalIgnoreCase)) continue;
